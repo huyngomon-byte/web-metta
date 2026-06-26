@@ -41,6 +41,12 @@ type CallLogListOptions = {
   sinceDays?: number;
 };
 
+type CallLogLeadOptions = {
+  pageSize?: number;
+};
+
+type CallLogLookup = Partial<Pick<CallLog, 'id' | 'providerCallId' | 'clientCallId' | 'stringeeCallId' | 'leadId'>>;
+
 function now() {
   return new Date().toISOString();
 }
@@ -67,9 +73,9 @@ function readLocalLogs(): CallLog[] {
   return cachedLogs;
 }
 
-function writeLocalLogs(logs: CallLog[]) {
+function writeLocalLogs(logs: CallLog[], notify = false) {
   cachedLogs = logs.slice(0, 500);
-  window.dispatchEvent(new Event('metta-call-logs-updated'));
+  if (notify) window.dispatchEvent(new Event('metta-call-logs-updated'));
 }
 
 function mergeLogs(incoming: CallLog[], existing: CallLog[] = readLocalLogs()) {
@@ -78,6 +84,34 @@ function mergeLogs(incoming: CallLog[], existing: CallLog[] = readLocalLogs()) {
   incoming.forEach((log) => byId.set(log.id || log.providerCallId, log));
   return Array.from(byId.values())
     .sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+}
+
+function callLogLookupIds(lookup: CallLogLookup) {
+  return Array.from(new Set([
+    lookup.id,
+    lookup.providerCallId,
+    lookup.clientCallId,
+    lookup.stringeeCallId,
+  ].map((value) => String(value || '').trim()).filter(Boolean)));
+}
+
+function callLogMatchesLookup(log: CallLog, lookup: CallLogLookup) {
+  const ids = new Set(callLogLookupIds(lookup));
+  if (!ids.size) return false;
+  return [
+    log.id,
+    log.providerCallId,
+    log.clientCallId,
+    log.stringeeCallId,
+  ].some((value) => ids.has(String(value || '')));
+}
+
+function localLogForLookup(lookup: CallLogLookup) {
+  return readLocalLogs().find((log) => callLogMatchesLookup(log, lookup));
+}
+
+function normalizeCallLog(id: string, data: Partial<CallLog>): CallLog {
+  return { ...data, id: data.id || id } as CallLog;
 }
 
 function readLocalSettings(): CallCenterSettings | null {
@@ -310,19 +344,44 @@ export const callCenterService = {
     return delay(logs.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '')));
   },
 
-  getLogsForLead: async (leadId: string) => {
+  getLogsForLead: async (leadId: string, options: CallLogLeadOptions = {}) => {
     const user = currentUser();
+    const safePageSize = options.pageSize ? Math.max(1, Math.min(100, Math.round(options.pageSize))) : undefined;
     let logs = USE_FIREBASE ? [] : readLocalLogs().filter((log) => log.leadId === leadId);
     if (USE_FIREBASE) {
-      const logsQuery = user?.role === 'sales'
-        ? query(collection(db!, COL_CALL_LOGS), where('agentId', '==', user.id))
-        : query(collection(db!, COL_CALL_LOGS), where('leadId', '==', leadId), orderBy('startedAt', 'desc'));
+      const logsQuery = query(
+        collection(db!, COL_CALL_LOGS),
+        ...(user?.role === 'sales' ? [where('agentId', '==', user.id)] : []),
+        where('leadId', '==', leadId),
+        orderBy('startedAt', 'desc'),
+        ...(safePageSize ? [limit(safePageSize)] : []),
+      );
       const snap = await getDocs(logsQuery);
       logs = snap.docs.map((item) => item.data() as CallLog);
-      if (user?.role === 'sales') logs = logs.filter((log) => log.leadId === leadId);
       writeLocalLogs(mergeLogs(logs));
     }
     return delay(logs.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '')));
+  },
+
+  getLogForCall: async (lookup: CallLogLookup) => {
+    const local = localLogForLookup(lookup);
+    if (!USE_FIREBASE) return delay(local);
+
+    for (const id of callLogLookupIds(lookup)) {
+      const snap = await getDoc(doc(db!, COL_CALL_LOGS, id)).catch(() => null);
+      if (snap?.exists()) {
+        const log = normalizeCallLog(snap.id, snap.data() as Partial<CallLog>);
+        writeLocalLogs(mergeLogs([log]));
+        return delay(log);
+      }
+    }
+
+    if (lookup.leadId) {
+      const leadLogs = await callCenterService.getLogsForLead(lookup.leadId, { pageSize: 20 });
+      return delay(leadLogs.find((log) => callLogMatchesLookup(log, lookup)) || leadLogs[0] || local);
+    }
+
+    return delay(local);
   },
 
   latestForLead: (leadId: string) => readLocalLogs()
@@ -372,7 +431,7 @@ export const callCenterService = {
     };
     await writeFirestoreLog(log);
     const next = [log, ...readLocalLogs().filter((item) => item.id !== log.id && item.providerCallId !== log.providerCallId)];
-    writeLocalLogs(next);
+    writeLocalLogs(next, true);
     return delay(log);
   },
 

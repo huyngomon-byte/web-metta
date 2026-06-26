@@ -152,23 +152,6 @@ function terminalStatus(status?: string) {
   return status === 'ended' || status === 'failed' || status === 'missed';
 }
 
-function logMatchesSession(log: CallLog, session: CallSession) {
-  const sessionIds = new Set([
-    session.id,
-    session.providerCallId,
-    session.log?.id,
-    session.log?.providerCallId,
-    session.log?.clientCallId,
-    session.log?.stringeeCallId,
-  ].filter(Boolean));
-  return [
-    log.id,
-    log.providerCallId,
-    log.clientCallId,
-    log.stringeeCallId,
-  ].some((value) => sessionIds.has(value));
-}
-
 function makeCallFailed(response: unknown) {
   const payload = response && typeof response === 'object' ? response as Record<string, unknown> : {};
   const resultCode = Number(payload.r ?? payload.code ?? payload.statusCode);
@@ -211,8 +194,13 @@ export function CallCenterProvider({ children }: { children: React.ReactNode }) 
     async function syncPccStatus() {
       const session = activeCallRef.current;
       if (!session || session.sdkCall || !session.leadId) return;
-      const logs = await callCenterService.getLogsForLead(session.leadId).catch(() => []);
-      const remote = logs.find((log) => logMatchesSession(log, session));
+      const remote = await callCenterService.getLogForCall({
+        id: session.log?.id || session.id,
+        providerCallId: session.providerCallId,
+        clientCallId: session.log?.clientCallId,
+        stringeeCallId: session.log?.stringeeCallId,
+        leadId: session.leadId,
+      }).catch(() => undefined);
       if (!remote || cancelled) return;
 
       if (terminalStatus(remote.status)) {

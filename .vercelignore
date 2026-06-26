@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-*
+tmp
+output
+qa
+
+*.log
+*.docx
+*.pdf
+
+.env
+.env.*
+!.env.example
