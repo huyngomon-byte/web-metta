@@ -49,6 +49,8 @@ const LEAD_PAGE_SIZE = 100;
 const LEAD_PAGE_DEFAULT_SINCE_DAYS = 30;
 const LEAD_PAGE_CACHE_SCHEMA = 1;
 const LEAD_PAGE_CACHE_TTL_MS = 30_000;
+const LEAD_DATABASE_SUMMARY_CACHE_SCHEMA = 1;
+const LEAD_DATABASE_SUMMARY_CACHE_TTL_MS = 60_000;
 const LEAD_ASSIGNMENT_GROUPS = ['all', 'unassigned', 'stale', 'returned', 'assigned'] as const;
 const LEAD_STATUSES = [
   'Lead mới',
@@ -62,6 +64,7 @@ const LEAD_STATUSES = [
   'Mất lead',
 ] as const;
 const DASHBOARD_SUMMARY_CACHE_SCHEMA = 1;
+const DASHBOARD_SUMMARY_CACHE_TTL_MS = 60_000;
 const DASHBOARD_SUMMARY_CACHE_MAX_BYTES = 900_000;
 const DASHBOARD_SUMMARY_CACHE_CHUNK_BYTES = 700_000;
 const DASHBOARD_SUMMARY_CACHE_MAX_CHUNKS = 100;
@@ -74,6 +77,7 @@ const DASHBOARD_LEAD_FIELDS = [
   'email',
   'age',
   'source',
+  'referralPhone',
   'interestedCourse',
   'centerName',
   'status',
@@ -86,6 +90,7 @@ const DASHBOARD_LEAD_FIELDS = [
   'createdAt',
   'updatedAt',
   'convertedToStudentId',
+  'priorityLevel',
   'dealSize',
   'discountPercent',
   'expectedRevenue',
@@ -114,6 +119,11 @@ type DashboardSummaryFilters = {
   center: string;
 };
 
+type LeadDatabaseSummaryFilters = {
+  dateFrom: string;
+  dateTo: string;
+};
+
 const configFields: Record<string, 'configs'> = {
   leadCenterConfigs: 'configs',
   leadSourceConfigs: 'configs',
@@ -124,6 +134,7 @@ const activeUserReadableConfigs = new Set(['leadCenterConfigs', 'leadSourceConfi
 let publicCmsMemoryCache: { snapshot: PublicCmsSnapshot; expiresAt: number; staleUntil: number } | null = null;
 let publicCmsReadInFlight: Promise<PublicCmsSnapshot> | null = null;
 const dashboardMemoryCache = new Map<string, { payload: unknown; expiresAt: number }>();
+const leadDatabaseSummaryMemoryCache = new Map<string, { payload: unknown; expiresAt: number }>();
 
 function bearer(req: VercelRequest) {
   const raw = req.headers?.authorization;
@@ -219,6 +230,14 @@ function rememberDashboardPayload(key: string, payload: unknown) {
   if (dashboardMemoryCache.size > 100) {
     const oldestKey = dashboardMemoryCache.keys().next().value as string | undefined;
     if (oldestKey) dashboardMemoryCache.delete(oldestKey);
+  }
+}
+
+function rememberLeadDatabaseSummaryPayload(key: string, payload: unknown) {
+  leadDatabaseSummaryMemoryCache.set(key, { payload, expiresAt: Date.now() + LEAD_DATABASE_SUMMARY_CACHE_TTL_MS });
+  if (leadDatabaseSummaryMemoryCache.size > 100) {
+    const oldestKey = leadDatabaseSummaryMemoryCache.keys().next().value as string | undefined;
+    if (oldestKey) leadDatabaseSummaryMemoryCache.delete(oldestKey);
   }
 }
 
@@ -326,6 +345,39 @@ async function countLeadStatuses(db: FirebaseFirestore.Firestore, user: AppConfi
   }));
   const counted = new Map<string, number>(entries);
   return Object.fromEntries(LEAD_STATUSES.map((status) => [status, counted.get(status) || 0]));
+}
+
+function leadDatabaseSummaryFilters(req: VercelRequest, sinceDays: number): LeadDatabaseSummaryFilters {
+  const fallbackDate = new Date();
+  fallbackDate.setDate(fallbackDate.getDate() - sinceDays);
+  return {
+    dateFrom: leadPageDateStart(cleanQueryValue(req.query?.dateFrom)) || fallbackDate.toISOString(),
+    dateTo: leadPageDateEnd(cleanQueryValue(req.query?.dateTo)),
+  };
+}
+
+function leadDatabaseSummaryCacheKey(user: AppConfigUser, filters: LeadDatabaseSummaryFilters) {
+  const scope = user.role === 'sales' ? `sales:${user.id}` : 'all';
+  const raw = JSON.stringify({ schema: LEAD_DATABASE_SUMMARY_CACHE_SCHEMA, scope, filters });
+  return `leadDatabaseSummary_${createHash('sha256').update(raw).digest('hex')}`;
+}
+
+function normalizePhone(value?: unknown) {
+  return String(value || '').replace(/\D/g, '').replace(/^84/, '0');
+}
+
+function isReferralSource(value?: unknown) {
+  return String(value || '').trim().toLowerCase() === 'referral';
+}
+
+function moneyValue(value: unknown) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function uniqueSorted(values: unknown[]) {
+  return Array.from(new Set(values.map((value) => String(value || '').trim()).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, 'vi'));
 }
 
 function leadPageCacheKey(input: {
@@ -476,6 +528,105 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
   return res.status(200).json(payload);
 }
 
+async function readLeadDatabaseSummary(req: VercelRequest, res: VercelResponse) {
+  const user = await requireActiveUser(req);
+  if (!['admin', 'manager', 'sales'].includes(user.role)) throw new Error('User cannot read lead database');
+
+  const sinceDays = positiveInteger(queryValue(req.query?.sinceDays), LEAD_PAGE_DEFAULT_SINCE_DAYS, 3_650);
+  const filters = leadDatabaseSummaryFilters(req, sinceDays);
+  const db = adminDb();
+  const baseFilters: LeadPageFilters = {
+    assignedTo: '',
+    status: '',
+    source: '',
+    centerName: '',
+    course: '',
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+  };
+  const visibleBase = buildLeadPageQuery(db, user, baseFilters);
+  const cacheKey = leadDatabaseSummaryCacheKey(user, filters);
+  const memoryCached = leadDatabaseSummaryMemoryCache.get(cacheKey);
+  if (memoryCached && memoryCached.expiresAt > Date.now()) {
+    return res.status(200).json({ ...(memoryCached.payload as Record<string, unknown>), cached: true, memoryCached: true });
+  }
+
+  const cacheRef = db.collection('appCache').doc(cacheKey);
+  const [latestSnap, visibleCountSnap, cacheSnap] = await Promise.all([
+    db.collection('leads').orderBy('updatedAt', 'desc').limit(1).select('updatedAt', 'createdAt').get(),
+    visibleBase.count().get(),
+    cacheRef.get().catch(() => null),
+  ]);
+  const latestDoc = latestSnap.docs[0]?.data() || {};
+  const latestUpdatedAt = String(latestDoc.updatedAt || latestDoc.createdAt || '');
+  const visibleLeadCount = Number(visibleCountSnap.data().count || 0);
+  const cached = cacheSnap?.exists ? cacheSnap.data() || {} : {};
+  if (
+    cached.schema === LEAD_DATABASE_SUMMARY_CACHE_SCHEMA
+    && cacheAgeMs(cached) <= LEAD_DATABASE_SUMMARY_CACHE_TTL_MS
+    && (cached.latestUpdatedAt === latestUpdatedAt || Number(cached.visibleLeadCount || 0) === visibleLeadCount)
+  ) {
+    const cachedPayload = await readCachedAppPayload(db, cacheKey, cached);
+    if (cachedPayload) {
+      rememberLeadDatabaseSummaryPayload(cacheKey, cachedPayload);
+      return res.status(200).json({ ...(cachedPayload as Record<string, unknown>), cached: true });
+    }
+  }
+
+  const snap = await visibleBase.select(...DASHBOARD_LEAD_FIELDS).get();
+  const leads = snap.docs
+    .map(compactDashboardLead)
+    .filter((lead) => (isLeadManager(user) ? !isDashboardDemoLead(lead) : true));
+  const referrerPhones = new Set(
+    leads
+      .filter((lead) => isReferralSource(lead.source))
+      .map((lead) => normalizePhone(lead.referralPhone))
+      .filter(Boolean),
+  );
+  const expectedStatus = LEAD_STATUSES[6];
+  const wonStatus = LEAD_STATUSES[7];
+  const updated = leads.map((lead) => String(lead.updatedAt || lead.createdAt || '')).filter(Boolean).sort().pop() || '';
+  const payload = {
+    total: leads.length,
+    withPhone: leads.filter((lead) => normalizePhone(lead.phone)).length,
+    referredLeads: leads.filter((lead) => isReferralSource(lead.source)).length,
+    referrers: leads.filter((lead) => referrerPhones.has(normalizePhone(lead.phone))).length,
+    expected: leads.reduce((sum, lead) => (
+      lead.status === expectedStatus
+        ? sum + (moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
+        : sum
+    ), 0),
+    revenue: leads.reduce((sum, lead) => (
+      lead.status === wonStatus
+        ? sum + (moneyValue(lead.revenue) || moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
+        : sum
+    ), 0),
+    updated,
+    filterOptions: {
+      sources: uniqueSorted(leads.map((lead) => lead.source)),
+      sales: uniqueSorted(leads.flatMap((lead) => [lead.assignedToName, lead.assignedTo])),
+      courses: uniqueSorted(leads.map((lead) => lead.interestedCourse)),
+      priorities: Array.from(new Set(leads.map((lead) => Number(lead.priorityLevel || 0)).filter(Boolean))).sort((a, b) => b - a),
+    },
+    cached: false,
+    generatedAt: new Date().toISOString(),
+  };
+
+  rememberLeadDatabaseSummaryPayload(cacheKey, payload);
+  await cacheRef.set({
+    schema: LEAD_DATABASE_SUMMARY_CACHE_SCHEMA,
+    latestUpdatedAt,
+    visibleLeadCount,
+    generatedAt: payload.generatedAt,
+    chunkCount: 0,
+    payload,
+  }).catch((error) => {
+    console.warn('[LeadDatabaseSummary] Cache write failed:', error);
+  });
+
+  return res.status(200).json(payload);
+}
+
 async function readLeadStatusCounts(req: VercelRequest, res: VercelResponse) {
   const user = await requireActiveUser(req);
   if (!['admin', 'manager', 'sales'].includes(user.role)) throw new Error('User cannot read leads');
@@ -618,6 +769,7 @@ function compactDashboardLead(doc: FirebaseFirestore.QueryDocumentSnapshot) {
     phone: String(data.phone || ''),
     age: String(data.age || ''),
     source: String(data.source || ''),
+    referralPhone: String(data.referralPhone || ''),
     interestedCourse: String(data.interestedCourse || ''),
     centerName: String(data.centerName || ''),
     status: String(data.status || ''),
@@ -630,6 +782,7 @@ function compactDashboardLead(doc: FirebaseFirestore.QueryDocumentSnapshot) {
     createdAt: String(data.createdAt || data.updatedAt || ''),
     updatedAt: String(data.updatedAt || data.createdAt || ''),
     convertedToStudentId: String(data.convertedToStudentId || ''),
+    priorityLevel: Number(data.priorityLevel || 0) || 0,
     dealSize: Number(data.dealSize || 0) || 0,
     discountPercent: Number(data.discountPercent || 0) || 0,
     expectedRevenue: Number(data.expectedRevenue || 0) || 0,
@@ -777,8 +930,10 @@ async function readDashboardSummary(req: VercelRequest, res: VercelResponse) {
   const cached = cacheSnap?.exists ? cacheSnap.data() || {} : {};
   if (
     cached.schema === DASHBOARD_SUMMARY_CACHE_SCHEMA
-    && cached.latestUpdatedAt === latestUpdatedAt
-    && cached.visibleLeadCount === visibleLeadCount
+    && (
+      cacheAgeMs(cached) <= DASHBOARD_SUMMARY_CACHE_TTL_MS
+      || (cached.latestUpdatedAt === latestUpdatedAt && cached.visibleLeadCount === visibleLeadCount)
+    )
   ) {
     const cachedPayload = await readCachedAppPayload(db, cacheKey, cached);
     if (cachedPayload) {
@@ -869,6 +1024,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (id === 'leadStatusCounts' && req.method === 'GET') {
       return await readLeadStatusCounts(req, res);
+    }
+
+    if (id === 'leadDatabaseSummary' && req.method === 'GET') {
+      return await readLeadDatabaseSummary(req, res);
     }
 
     if (id === 'leadAssignmentPage' && req.method === 'GET') {

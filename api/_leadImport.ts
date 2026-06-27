@@ -269,6 +269,20 @@ function resolvePriority(sourceConfigs: Map<string, number>, source: string, fal
   return sourceConfigs.get(normalizedLookup(source)) || SOURCE_PRIORITY[source] || clampPriority(fallback);
 }
 
+function parentProfilePatch(lead: LeadState, now: string) {
+  const phone = normalizeLeadPhone(lead.phone);
+  if (!phone) return null;
+  return stripUndefined({
+    id: `parent-${phone}`,
+    phone,
+    parentName: cleanText(lead.parentName || lead.fullName),
+    email: cleanText(lead.email),
+    knownFrom: cleanText(lead.source),
+    preferredContactChannel: 'Phone/Zalo',
+    updatedAt: now,
+  });
+}
+
 async function handleLeadImport(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const db = adminDb();
@@ -510,14 +524,16 @@ async function handleLeadImport(req: VercelRequest, res: VercelResponse) {
     const lead = stateById.get(leadId);
     if (!lead) return;
     const index = dedupeIndexPayload(lead, now);
+    const parentProfile = parentProfilePatch(lead, now);
     if (index) finalIndexIds.add(index.id);
     writeGroups.push({
       leadId,
       rowNumbers,
-      writeCount: index ? 2 : 1,
+      writeCount: 1 + (index ? 1 : 0) + (parentProfile ? 1 : 0),
       apply: (batch) => {
         batch.set(db.collection('leads').doc(leadId), stripUndefined(lead), { merge: false });
         if (index) batch.set(db.collection('leadDedupeIndex').doc(index.id), index.data, { merge: true });
+        if (parentProfile) batch.set(db.collection('parentProfiles').doc(parentProfile.id), parentProfile, { merge: true });
       },
     });
   });

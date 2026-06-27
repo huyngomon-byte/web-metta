@@ -27,6 +27,24 @@ export interface ParentProfile {
   updatedAt: string;
 }
 
+export type ParentProfilePageOptions = {
+  page?: number;
+  pageSize?: number;
+  query?: string;
+  incomeRange?: string;
+  knownFrom?: string;
+};
+
+export type ParentProfilePageResult = {
+  profiles: ParentProfile[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+};
+
 const COL_PARENT_PROFILES = 'parentProfiles';
 const USE_FIREBASE = isFirebaseConfigured && !!db;
 let cachedProfiles: ParentProfile[] = [];
@@ -166,10 +184,15 @@ function writeLocalProfiles(items: ParentProfile[], notify = true) {
   if (notify) dispatchUpdate();
 }
 
-async function parentProfilesApi<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T | null> {
+async function parentProfilesApi<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  body?: unknown,
+  params?: URLSearchParams,
+): Promise<T | null> {
   const token = await auth?.currentUser?.getIdToken().catch(() => '');
   if (!token) throw new Error('Missing auth token for parent profile sync.');
-  const response = await fetch('/api/parent-profiles', {
+  const queryString = params?.toString();
+  const response = await fetch(`/api/parent-profiles${queryString ? `?${queryString}` : ''}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -244,7 +267,70 @@ async function syncProfilesToRemote(profiles: ParentProfile[]) {
   })));
 }
 
+function localProfilesPage(options: ParentProfilePageOptions = {}): ParentProfilePageResult {
+  const pageSize = Math.max(1, Math.min(100, Math.round(options.pageSize || 20)));
+  const requestedPage = Math.max(1, Math.round(options.page || 1));
+  const keyword = String(options.query || '').trim().toLowerCase();
+  const profiles = readLocalProfiles().filter((profile) => {
+    const haystack = [
+      profile.parentName,
+      profile.phone,
+      profile.email,
+      profile.occupation,
+      profile.workplace,
+      profile.incomeRange,
+      profile.knownFrom,
+      profile.numberOfChildren,
+      profile.address,
+      profile.notes,
+    ].join(' ').toLowerCase();
+    if (keyword && !haystack.includes(keyword)) return false;
+    if (options.incomeRange && profile.incomeRange !== options.incomeRange) return false;
+    if (options.knownFrom && profile.knownFrom !== options.knownFrom) return false;
+    return true;
+  });
+  const total = profiles.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  return {
+    profiles: profiles.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    total,
+    totalPages,
+    hasPrevious: page > 1,
+    hasNext: page < totalPages,
+  };
+}
+
 export const parentProfileService = {
+  getProfilesPage: async (options: ParentProfilePageOptions = {}): Promise<ParentProfilePageResult> => {
+    if (!USE_FIREBASE) return localProfilesPage(options);
+    const pageSize = Math.max(1, Math.min(100, Math.round(options.pageSize || 20)));
+    const requestedPage = Math.max(1, Math.round(options.page || 1));
+    const params = new URLSearchParams({
+      page: String(requestedPage),
+      pageSize: String(pageSize),
+    });
+    if (options.query) params.set('q', options.query);
+    if (options.incomeRange) params.set('incomeRange', options.incomeRange);
+    if (options.knownFrom) params.set('knownFrom', options.knownFrom);
+    const payload = await parentProfilesApi<Partial<ParentProfilePageResult> & { error?: string }>('GET', undefined, params);
+    if (!payload || !Array.isArray(payload.profiles)) throw new Error('Không tải được trang hồ sơ phụ huynh.');
+    const profiles = payload.profiles.map((profile) => ({ ...normalizeProfile(profile), ...profile }));
+    const result = {
+      profiles,
+      page: Number(payload.page || requestedPage),
+      pageSize: Number(payload.pageSize || pageSize),
+      total: Number(payload.total || 0),
+      totalPages: Number(payload.totalPages || 1),
+      hasPrevious: Boolean(payload.hasPrevious),
+      hasNext: Boolean(payload.hasNext),
+    };
+    writeLocalProfiles(profiles, false);
+    return result;
+  },
+
   getProfiles: async () => {
     if (!USE_FIREBASE) return readLocalProfiles();
     const profiles = await readRemoteProfiles();

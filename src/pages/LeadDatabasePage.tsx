@@ -22,7 +22,7 @@ import { expectedRevenueAmount, revenueAmount } from '@/lib/leadFinance';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { appointmentService } from '@/services/appointmentService';
 import { centerConfigService } from '@/services/centerConfigService';
-import { leadService } from '@/services/leadService';
+import { leadService, type LeadDatabaseSummary } from '@/services/leadService';
 import { normalizeParentPhone, parentProfileService, type ParentProfile } from '@/services/parentProfileService';
 import { userService } from '@/services/userService';
 import { useCourseCatalog } from '@/hooks/useCms';
@@ -75,7 +75,8 @@ function dateKey(value?: string) {
   return String(value || '').slice(0, 10);
 }
 
-const LEAD_DATABASE_PAGE_SIZE = 100;
+const LEAD_DATABASE_PAGE_SIZE = 20;
+const PARENT_DATABASE_PAGE_SIZE = 20;
 
 function dateOnlyOffset(days: number) {
   const date = new Date();
@@ -104,6 +105,8 @@ type ParentRow = ParentProfile & {
   centers: string[];
 };
 
+type EnrichedParentProfile = ParentProfile & Partial<Pick<ParentRow, 'leadIds' | 'leadCount' | 'children' | 'courses' | 'sources' | 'centers'>>;
+
 export default function LeadDatabasePage() {
   const { courseDealSizes } = useCourseCatalog();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -123,7 +126,12 @@ export default function LeadDatabasePage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [parentProfiles, setParentProfiles] = useState<ParentProfile[]>([]);
+  const [databaseSummary, setDatabaseSummary] = useState<LeadDatabaseSummary | null>(null);
+  const [parentProfiles, setParentProfiles] = useState<EnrichedParentProfile[]>([]);
+  const [parentPage, setParentPage] = useState(1);
+  const [parentTotalPages, setParentTotalPages] = useState(1);
+  const [parentTotal, setParentTotal] = useState(0);
+  const [parentLoading, setParentLoading] = useState(false);
   const [centerConfigs, setCenterConfigs] = useState<LeadCenterConfig[]>([]);
   const [parentQuery, setParentQuery] = useState('');
   const [parentIncome, setParentIncome] = useState('');
@@ -133,24 +141,55 @@ export default function LeadDatabasePage() {
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [editingParent, setEditingParent] = useState<ParentProfile | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const selectedSalesForQuery = findSalesUser(users.filter((item) => item.role === 'sales' && item.active), sales, sales);
   const { leads, refresh, page, totalPages, totalLeads, goToPage, loadingPage } = useLeads({
     realtime: false,
     mode: 'numbered',
     pageSize: LEAD_DATABASE_PAGE_SIZE,
+    assignedTo: selectedSalesForQuery?.id || '',
+    status,
+    source,
+    centerName: center,
+    course,
     dateFrom: createdFrom,
     dateTo: createdTo,
   });
 
-  const refreshParents = useCallback(async () => {
-    setParentProfiles(await parentProfileService.seedFromLeads(leads));
-  }, [leads]);
+  const refreshSummary = useCallback(async () => {
+    setDatabaseSummary(await leadService.getLeadDatabaseSummary({ dateFrom: createdFrom, dateTo: createdTo }));
+  }, [createdFrom, createdTo]);
+
+  const refreshParents = useCallback(async (targetPage = parentPage) => {
+    setParentLoading(true);
+    try {
+      const result = await parentProfileService.getProfilesPage({
+        page: targetPage,
+        pageSize: PARENT_DATABASE_PAGE_SIZE,
+        query: parentQuery,
+        incomeRange: parentIncome,
+        knownFrom: parentKnownFrom,
+      });
+      setParentProfiles(result.profiles as EnrichedParentProfile[]);
+      setParentPage(result.page);
+      setParentTotalPages(result.totalPages);
+      setParentTotal(result.total);
+    } finally {
+      setParentLoading(false);
+    }
+  }, [parentIncome, parentKnownFrom, parentPage, parentQuery]);
+
+  useEffect(() => { void refreshSummary(); }, [refreshSummary]);
 
   useEffect(() => {
-    void refreshParents();
-    const onUpdate = () => void refreshParents();
+    void refreshParents(parentPage);
+    const onUpdate = () => void refreshParents(parentPage);
     window.addEventListener('metta-parent-profiles-updated', onUpdate);
     return () => window.removeEventListener('metta-parent-profiles-updated', onUpdate);
-  }, [refreshParents]);
+  }, [parentPage, refreshParents]);
+
+  useEffect(() => {
+    setParentPage(1);
+  }, [parentIncome, parentKnownFrom, parentQuery]);
 
   useEffect(() => {
     centerConfigService.getConfigs().then(setCenterConfigs).catch(() => setCenterConfigs([]));
@@ -159,28 +198,43 @@ export default function LeadDatabasePage() {
 
   useEffect(() => {
     setSelectedLeadIds([]);
-    setSelectedParentIds([]);
   }, [page]);
+
+  useEffect(() => {
+    setSelectedParentIds([]);
+  }, [parentPage]);
 
   const salesUsers = useMemo(() => users.filter((item) => item.role === 'sales' && item.active), [users]);
 
   const referralStats = useMemo(() => buildReferralStats(leads), [leads]);
   const filterOptions = useMemo(() => ({
-    sources: uniqueLeadValues(leads, (lead) => lead.source),
+    sources: databaseSummary?.filterOptions.sources?.length ? databaseSummary.filterOptions.sources : uniqueLeadValues(leads, (lead) => lead.source),
     centers: centerConfigs.filter((item) => item.active).map((item) => item.name).filter(Boolean),
     sales: Array.from(new Set([
+      ...(databaseSummary?.filterOptions.sales || []),
       ...salesUsers.map((item) => item.fullName),
       ...uniqueLeadValues(leads, (lead) => lead.assignedToName || lead.assignedTo),
     ].filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi')),
-    courses: uniqueLeadValues(leads, (lead) => lead.interestedCourse),
-    priorities: Array.from(new Set(leads.map((lead) => Number(lead.priorityLevel || 0)).filter(Boolean))).sort((a, b) => b - a),
-  }), [centerConfigs, leads, salesUsers]);
+    courses: databaseSummary?.filterOptions.courses?.length ? databaseSummary.filterOptions.courses : uniqueLeadValues(leads, (lead) => lead.interestedCourse),
+    priorities: databaseSummary?.filterOptions.priorities?.length
+      ? databaseSummary.filterOptions.priorities
+      : Array.from(new Set(leads.map((lead) => Number(lead.priorityLevel || 0)).filter(Boolean))).sort((a, b) => b - a),
+  }), [centerConfigs, databaseSummary, leads, salesUsers]);
   const parentRows = useMemo<ParentRow[]>(() => {
     const map = new Map<string, ParentRow>();
     parentProfiles.forEach((profile) => {
       const phone = normalizeParentPhone(profile.phone);
       if (!phone) return;
-      map.set(phone, { ...profile, phone, leadIds: [], leadCount: 0, children: [], courses: [], sources: [], centers: [] });
+      map.set(phone, {
+        ...profile,
+        phone,
+        leadIds: Array.isArray(profile.leadIds) ? profile.leadIds : [],
+        leadCount: Number(profile.leadCount || 0),
+        children: Array.isArray(profile.children) ? profile.children : [],
+        courses: Array.isArray(profile.courses) ? profile.courses : [],
+        sources: Array.isArray(profile.sources) ? profile.sources : [],
+        centers: Array.isArray(profile.centers) ? profile.centers : [],
+      });
     });
     leads.forEach((lead) => {
       const phone = normalizeParentPhone(lead.phone);
@@ -207,7 +261,7 @@ export default function LeadDatabasePage() {
         sources: [],
         centers: [],
       };
-      existing.leadIds.push(lead.id);
+      if (!existing.leadIds.includes(lead.id)) existing.leadIds.push(lead.id);
       existing.leadCount = existing.leadIds.length;
       if (lead.studentName && !existing.children.includes(lead.studentName)) existing.children.push(lead.studentName);
       if (lead.interestedCourse && !existing.courses.includes(lead.interestedCourse)) existing.courses.push(lead.interestedCourse);
@@ -272,27 +326,49 @@ export default function LeadDatabasePage() {
   }, [parentIncome, parentKnownFrom, parentQuery, parentRows]);
 
   const metrics = useMemo(() => {
+    if (databaseSummary) {
+      return {
+        total: databaseSummary.total,
+        withPhone: databaseSummary.withPhone,
+        expected: databaseSummary.expected,
+        revenue: databaseSummary.revenue,
+        updated: databaseSummary.updated,
+      };
+    }
     const withPhone = leads.filter((lead) => lead.phone).length;
     const expected = leads.reduce((sum, lead) => sum + (lead.status === DEAL_QUOTED_STATUS ? expectedRevenueAmount(lead, courseDealSizes) : 0), 0);
     const revenue = leads.reduce((sum, lead) => sum + (lead.status === WON_LEAD_STATUS ? revenueAmount(lead, courseDealSizes) : 0), 0);
     const updated = leads.map((lead) => lead.updatedAt).filter(Boolean).sort().pop();
     return { total: leads.length, withPhone, expected, revenue, updated };
-  }, [courseDealSizes, leads]);
+  }, [courseDealSizes, databaseSummary, leads]);
 
   const referralTotals = useMemo(() => {
+    if (databaseSummary) {
+      return { referredLeads: databaseSummary.referredLeads, referrers: databaseSummary.referrers };
+    }
     const referredLeads = leads.filter((lead) => String(lead.source || '').toLowerCase() === 'referral');
     const referrers = Array.from(referralStats.values()).filter((item) => item.total > 0).length;
     return { referredLeads: referredLeads.length, referrers };
-  }, [leads, referralStats]);
+  }, [databaseSummary, leads, referralStats]);
 
   async function exportDatabase() {
     setError('');
     setMessage('');
     setBusy(true);
     try {
-      const activities = await leadService.getActivitiesForLeads(leads.map((lead) => lead.id));
+      const exportLeads = await leadService.getAllNumberedLeadsForExport({
+        pageSize: 100,
+        dateFrom: createdFrom,
+        dateTo: createdTo,
+        assignedTo: selectedSalesForQuery?.id || '',
+        status,
+        source,
+        centerName: center,
+        course,
+      });
+      const activities = await leadService.getActivitiesForLeads(exportLeads.map((lead) => lead.id));
       const appointments = await appointmentService.getAppointments();
-      downloadWorkbook(makeLeadWorkbook(leads, activities, appointments), timestampFileName('metta-lead-database'));
+      downloadWorkbook(makeLeadWorkbook(exportLeads, activities, appointments), timestampFileName('metta-lead-database'));
       setMessage('Đã tạo file export gồm Leads, Lead Activities và Appointments.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không export được database.');
@@ -352,6 +428,8 @@ export default function LeadDatabasePage() {
         }),
       });
       await goToPage(1, true);
+      await refreshSummary();
+      await refreshParents(1);
       const failures = result.results.filter((row) => row.error).map((row) => `Dòng ${row.rowNumber}: ${row.error}`);
       if (failures.length) setError(failures.slice(0, 5).join('\n'));
       setMessage(`Import xong: tạo mới ${result.created}, cập nhật ${result.updated}, lỗi ${result.failed}.`);
@@ -380,6 +458,8 @@ export default function LeadDatabasePage() {
       for (const id of ids) await leadService.deleteLead(id);
       setSelectedLeadIds([]);
       await refresh();
+      await refreshSummary();
+      await refreshParents(parentPage);
       setMessage(`Đã xóa ${ids.length} lead.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không xóa được lead.');
@@ -397,6 +477,8 @@ export default function LeadDatabasePage() {
       await leadService.saveLead(normalizeLeadSalesDraft(editingLead, salesUsers));
       setEditingLead(null);
       await refresh();
+      await refreshSummary();
+      await refreshParents(parentPage);
       setMessage('Đã cập nhật lead.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không cập nhật được lead.');
@@ -457,7 +539,7 @@ export default function LeadDatabasePage() {
       )}
 
       <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-        <MetricCard label="Tổng leads" value={totalLeads.toLocaleString('vi-VN')} />
+        <MetricCard label="Tổng leads" value={(databaseSummary?.total ?? totalLeads).toLocaleString('vi-VN')} />
         <MetricCard label="Có số điện thoại" value={metrics.withPhone.toLocaleString('vi-VN')} />
         <MetricCard label="Lead referral" value={referralTotals.referredLeads.toLocaleString('vi-VN')} />
         <MetricCard label="Phụ huynh có refer" value={referralTotals.referrers.toLocaleString('vi-VN')} />
@@ -535,7 +617,7 @@ export default function LeadDatabasePage() {
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <CardTitle className="flex items-center gap-2"><Users size={18} /> Parent Database</CardTitle>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void refreshParents()} disabled={busy}><RefreshCcw /> Refresh</Button>
+              <Button variant="outline" onClick={() => void refreshParents(parentPage)} disabled={busy || parentLoading}><RefreshCcw className={parentLoading ? 'animate-spin' : ''} /> Refresh</Button>
               <Button variant="outline" onClick={() => setEditingParent({
                 id: '',
                 phone: '',
@@ -552,7 +634,7 @@ export default function LeadDatabasePage() {
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
               })}><Edit3 /> Thêm hồ sơ</Button>
-              <Button variant="destructive" disabled={!selectedParentIds.length || busy} onClick={() => void deleteParentProfiles(selectedParentIds)}><Trash2 /> Xóa đã chọn</Button>
+              <Button variant="destructive" disabled={!selectedParentIds.length || busy || parentLoading} onClick={() => void deleteParentProfiles(selectedParentIds)}><Trash2 /> Xóa đã chọn</Button>
             </div>
           </div>
         </CardHeader>
@@ -571,6 +653,15 @@ export default function LeadDatabasePage() {
               {parentFilterOptions.knownFrom.map((item) => <option key={item} value={item}>{item}</option>)}
             </Select>
           </div>
+          <CompactPagination
+            page={parentPage}
+            totalPages={parentTotalPages}
+            totalItems={parentTotal}
+            pageSize={PARENT_DATABASE_PAGE_SIZE}
+            label="phụ huynh"
+            loading={parentLoading}
+            onPageChange={setParentPage}
+          />
           <div className="overflow-x-auto">
             <Table>
               <THead>
@@ -611,6 +702,17 @@ export default function LeadDatabasePage() {
                 {!filteredParents.length && <TR><TD colSpan={7} className="py-8 text-center text-slate-400">Không có hồ sơ phụ huynh phù hợp.</TD></TR>}
               </TBody>
             </Table>
+          </div>
+          <div className="mt-4">
+            <CompactPagination
+              page={parentPage}
+              totalPages={parentTotalPages}
+              totalItems={parentTotal}
+              pageSize={PARENT_DATABASE_PAGE_SIZE}
+              label="phụ huynh"
+              loading={parentLoading}
+              onPageChange={setParentPage}
+            />
           </div>
         </CardContent>
       </Card>
@@ -848,6 +950,41 @@ function MiniStat({ label, value }: { label: string; value: number }) {
     <div className="rounded-xl border border-slate-200 bg-white p-3">
       <p className="text-xl font-extrabold text-slate-950">{value}</p>
       <p className="text-xs font-bold uppercase text-slate-400">{label}</p>
+    </div>
+  );
+}
+
+function CompactPagination({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  label,
+  loading,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  label: string;
+  loading: boolean;
+  onPageChange: (page: number) => void;
+}) {
+  const safeTotalPages = Math.max(1, totalPages);
+  return (
+    <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm font-semibold text-slate-600">
+        {totalItems.toLocaleString('vi-VN')} {label} · {pageSize} {label}/trang · trang {page}/{safeTotalPages}
+      </p>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => onPageChange(page - 1)}>
+          Trước
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={loading || page >= safeTotalPages} onClick={() => onPageChange(page + 1)}>
+          Sau
+        </Button>
+      </div>
     </div>
   );
 }

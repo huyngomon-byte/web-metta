@@ -2,6 +2,7 @@ import { adminAuth, adminDb } from './_firebaseAdmin.js';
 
 type VercelRequest = {
   method?: string;
+  query?: Record<string, string | string[] | undefined>;
   body?: any;
   headers?: Record<string, string | string[] | undefined>;
 };
@@ -29,6 +30,21 @@ type ParentProfile = {
 };
 
 const COL = 'parentProfiles';
+const PAGE_SIZE_DEFAULT = 20;
+
+function queryValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function cleanQueryValue(value?: string | string[]) {
+  return String(queryValue(value) || '').trim();
+}
+
+function positiveInteger(value: unknown, fallback: number, max: number) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(1, Math.min(max, Math.round(parsed)));
+}
 
 function bearer(req: VercelRequest) {
   const raw = req.headers?.authorization;
@@ -49,6 +65,10 @@ async function requireLeadManager(req: VercelRequest) {
 
 function normalizeParentPhone(value?: string) {
   return String(value || '').replace(/\D/g, '').replace(/^84/, '0');
+}
+
+function unique(values: string[]) {
+  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
 }
 
 function profileId(phone: string) {
@@ -118,12 +138,167 @@ async function cleanSampleProfiles() {
   return sampleDocs.length;
 }
 
+function leadSummaryFromDocs(docs: FirebaseFirestore.QueryDocumentSnapshot[]) {
+  const map = new Map<string, {
+    leadIds: string[];
+    leadCount: number;
+    children: string[];
+    courses: string[];
+    sources: string[];
+    centers: string[];
+  }>();
+
+  docs.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    const phone = normalizeParentPhone(String(data.phone || ''));
+    if (!phone) return;
+    const current = map.get(phone) || {
+      leadIds: [],
+      leadCount: 0,
+      children: [],
+      courses: [],
+      sources: [],
+      centers: [],
+    };
+    current.leadIds.push(String(data.id || docSnap.id));
+    current.leadCount = current.leadIds.length;
+    const studentName = String(data.studentName || data.fullName || '').trim();
+    const course = String(data.interestedCourse || '').trim();
+    const source = String(data.source || '').trim();
+    const center = String(data.centerName || '').trim();
+    if (studentName && !current.children.includes(studentName)) current.children.push(studentName);
+    if (course && !current.courses.includes(course)) current.courses.push(course);
+    if (source && !current.sources.includes(source)) current.sources.push(source);
+    if (center && !current.centers.includes(center)) current.centers.push(center);
+    map.set(phone, current);
+  });
+
+  return map;
+}
+
+async function enrichProfilesWithLeads(
+  db: FirebaseFirestore.Firestore,
+  profiles: ParentProfile[],
+) {
+  const phones = unique(profiles.map((profile) => normalizeParentPhone(profile.phone)));
+  if (!phones.length) return profiles.map((profile) => ({
+    ...profile,
+    leadIds: [],
+    leadCount: 0,
+    children: [],
+    courses: [],
+    sources: [],
+    centers: [],
+  }));
+
+  const leadDocs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+  for (let index = 0; index < phones.length; index += 30) {
+    const chunk = phones.slice(index, index + 30);
+    const snap = await db.collection('leads')
+      .where('phone', 'in', chunk)
+      .select('id', 'phone', 'fullName', 'studentName', 'interestedCourse', 'source', 'centerName')
+      .get();
+    leadDocs.push(...snap.docs);
+  }
+  const summaryByPhone = leadSummaryFromDocs(leadDocs);
+
+  return profiles.map((profile) => {
+    const summary = summaryByPhone.get(normalizeParentPhone(profile.phone)) || {
+      leadIds: [],
+      leadCount: 0,
+      children: [],
+      courses: [],
+      sources: [],
+      centers: [],
+    };
+    return { ...profile, ...summary };
+  });
+}
+
+async function readPagedProfiles(req: VercelRequest, res: VercelResponse) {
+  const db = adminDb();
+  const pageSize = positiveInteger(req.query?.pageSize, PAGE_SIZE_DEFAULT, 100);
+  const requestedPage = positiveInteger(req.query?.page, 1, 100_000);
+  const keyword = cleanQueryValue(req.query?.q).toLowerCase();
+  const incomeRange = cleanQueryValue(req.query?.incomeRange);
+  const knownFrom = cleanQueryValue(req.query?.knownFrom);
+  const hasClientFilter = Boolean(keyword || incomeRange || knownFrom);
+
+  if (hasClientFilter) {
+    const snap = await db.collection(COL).orderBy('updatedAt', 'desc').get();
+    const allProfiles = snap.docs
+      .map((docSnap) => normalizeProfile({ ...docSnap.data(), id: docSnap.id }))
+      .filter((profile) => !isSampleParentProfile(profile))
+      .filter((profile) => {
+        const haystack = [
+          profile.parentName,
+          profile.phone,
+          profile.email,
+          profile.occupation,
+          profile.workplace,
+          profile.incomeRange,
+          profile.knownFrom,
+          profile.numberOfChildren,
+          profile.address,
+          profile.notes,
+        ].join(' ').toLowerCase();
+        if (keyword && !haystack.includes(keyword)) return false;
+        if (incomeRange && profile.incomeRange !== incomeRange) return false;
+        if (knownFrom && profile.knownFrom !== knownFrom) return false;
+        return true;
+      });
+    const total = allProfiles.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    const profiles = await enrichProfilesWithLeads(db, allProfiles.slice((page - 1) * pageSize, page * pageSize));
+    return res.status(200).json({
+      profiles,
+      page,
+      pageSize,
+      total,
+      totalPages,
+      hasPrevious: page > 1,
+      hasNext: page < totalPages,
+    });
+  }
+
+  const totalSnap = await db.collection(COL).count().get();
+  const total = Number(totalSnap.data().count || 0);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const snap = await db.collection(COL)
+    .orderBy('updatedAt', 'desc')
+    .offset((page - 1) * pageSize)
+    .limit(pageSize)
+    .get();
+  const profiles = await enrichProfilesWithLeads(
+    db,
+    snap.docs
+      .map((docSnap) => normalizeProfile({ ...docSnap.data(), id: docSnap.id }))
+      .filter((profile) => !isSampleParentProfile(profile)),
+  );
+
+  return res.status(200).json({
+    profiles,
+    page,
+    pageSize,
+    total,
+    totalPages,
+    hasPrevious: page > 1,
+    hasNext: page < totalPages,
+  });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     await requireLeadManager(req);
     const db = adminDb();
 
     if (req.method === 'GET') {
+      if (req.query?.page || req.query?.pageSize) {
+        return await readPagedProfiles(req, res);
+      }
+
       const snap = await db.collection(COL).orderBy('updatedAt', 'desc').get();
       const profiles = snap.docs
         .map((docSnap) => normalizeProfile({ ...docSnap.data(), id: docSnap.id }))

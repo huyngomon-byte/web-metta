@@ -18,7 +18,7 @@ import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
 import type { PublicLeadTracking } from '@/lib/capiTracking';
 import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, leadStatuses, pendingReasonOptions, resolveCourseDealSizeForProgram } from '@/lib/constants';
 import { isReferralSource, normalizeStageHistory, updateStageHistory } from '@/lib/leadAnalytics';
-import { financeDefaultsForLead, revenueAmount, type CourseDealSizeRule } from '@/lib/leadFinance';
+import { expectedRevenueAmount, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule } from '@/lib/leadFinance';
 import { canDeleteLead, canViewAllLeads, canViewLead, leadAssignmentExpired, leadAssignmentExpiresAtMs } from '@/lib/permissions';
 import { appointmentService } from '@/services/appointmentService';
 import { currentUser } from '@/services/authService';
@@ -105,6 +105,29 @@ export type LeadAssignmentPageOptions = {
 export type LeadAssignmentPageResult = LeadNumberedPageResult & {
   group: LeadAssignmentGroup;
   groupCounts: LeadAssignmentGroupCounts;
+};
+
+export type LeadDatabaseSummaryOptions = {
+  sinceDays?: number;
+  dateFrom?: string;
+  dateTo?: string;
+};
+
+export type LeadDatabaseSummary = {
+  total: number;
+  withPhone: number;
+  referredLeads: number;
+  referrers: number;
+  expected: number;
+  revenue: number;
+  updated: string;
+  filterOptions: {
+    sources: string[];
+    sales: string[];
+    courses: string[];
+    priorities: number[];
+  };
+  cached?: boolean;
 };
 
 type PublicLeadSubmitInput = Partial<Lead> & {
@@ -793,11 +816,89 @@ async function syncEnrollmentToLms(lead: Lead) {
   }
 }
 
+function normalizeSummaryPhone(value?: string) {
+  return String(value || '').replace(/\D/g, '').replace(/^84/, '0');
+}
+
+function uniqueSorted(values: unknown[]) {
+  return Array.from(new Set(values.map((value) => String(value || '').trim()).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, 'vi'));
+}
+
+function localLeadDatabaseSummary(options: LeadDatabaseSummaryOptions = {}): LeadDatabaseSummary {
+  const user = currentUser();
+  const { dateFrom, dateTo } = leadPageDateRange(options);
+  loadLeads();
+  const leads = visibleLeads(user)
+    .filter((lead) => inLeadPageDateRange(lead, dateFrom, dateTo));
+  const referrerPhones = new Set(
+    leads
+      .filter((lead) => isReferralSource(lead.source))
+      .map((lead) => normalizeSummaryPhone(lead.referralPhone))
+      .filter(Boolean),
+  );
+  return {
+    total: leads.length,
+    withPhone: leads.filter((lead) => normalizeSummaryPhone(lead.phone)).length,
+    referredLeads: leads.filter((lead) => isReferralSource(lead.source)).length,
+    referrers: leads.filter((lead) => referrerPhones.has(normalizeSummaryPhone(lead.phone))).length,
+    expected: leads.reduce((sum, lead) => (
+      lead.status === DEAL_QUOTED_STATUS ? sum + expectedRevenueAmount(lead, currentCourseDealSizes()) : sum
+    ), 0),
+    revenue: leads.reduce((sum, lead) => (
+      lead.status === WON_LEAD_STATUS ? sum + revenueAmount(lead, currentCourseDealSizes()) : sum
+    ), 0),
+    updated: leads.map((lead) => lead.updatedAt || lead.createdAt || '').filter(Boolean).sort().pop() || '',
+    filterOptions: {
+      sources: uniqueSorted(leads.map((lead) => lead.source)),
+      sales: uniqueSorted(leads.flatMap((lead) => [lead.assignedToName, lead.assignedTo])),
+      courses: uniqueSorted(leads.map((lead) => lead.interestedCourse)),
+      priorities: Array.from(new Set(leads.map((lead) => Number(lead.priorityLevel || 0)).filter(Boolean))).sort((a, b) => b - a),
+    },
+    cached: false,
+  };
+}
+
 export const leadService = {
   useCachedLeadsPage: (leads: Lead[]) => {
     setStoreLeads(leads, true);
     persistLeads();
     return visibleLeads(currentUser());
+  },
+
+  getLeadDatabaseSummary: async (options: LeadDatabaseSummaryOptions = {}): Promise<LeadDatabaseSummary> => {
+    if (!USE_FIREBASE) return delay(localLeadDatabaseSummary(options));
+    const token = await auth?.currentUser?.getIdToken();
+    if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    const params = new URLSearchParams({
+      id: 'leadDatabaseSummary',
+      sinceDays: String(options.sinceDays ?? DEFAULT_LEADS_SINCE_DAYS),
+    });
+    const dateFrom = normalizeDateStart(options.dateFrom);
+    const dateTo = normalizeDateEnd(options.dateTo);
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    const response = await fetch(`/api/app-config?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const payload = await response.json().catch(() => ({})) as Partial<LeadDatabaseSummary> & { error?: string };
+    if (!response.ok) throw new Error(payload.error || 'Không tải được thống kê database.');
+    return {
+      total: Number(payload.total || 0),
+      withPhone: Number(payload.withPhone || 0),
+      referredLeads: Number(payload.referredLeads || 0),
+      referrers: Number(payload.referrers || 0),
+      expected: Number(payload.expected || 0),
+      revenue: Number(payload.revenue || 0),
+      updated: String(payload.updated || ''),
+      filterOptions: {
+        sources: Array.isArray(payload.filterOptions?.sources) ? payload.filterOptions.sources : [],
+        sales: Array.isArray(payload.filterOptions?.sales) ? payload.filterOptions.sales : [],
+        courses: Array.isArray(payload.filterOptions?.courses) ? payload.filterOptions.courses : [],
+        priorities: Array.isArray(payload.filterOptions?.priorities) ? payload.filterOptions.priorities.map(Number).filter(Boolean) : [],
+      },
+      cached: Boolean(payload.cached),
+    };
   },
 
   importLeads: async (rows: LeadImportInputRow[]): Promise<LeadImportResult> => {
