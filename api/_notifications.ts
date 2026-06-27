@@ -1,3 +1,5 @@
+import { FieldValue } from 'firebase-admin/firestore';
+
 type FirestoreDb = FirebaseFirestore.Firestore;
 
 type NotificationInput = {
@@ -22,6 +24,10 @@ function leadUrl(leadId: string) {
   return `/crm/leads?view=kanban&leadId=${encodeURIComponent(leadId)}`;
 }
 
+function counterRef(db: FirestoreDb, userId: string) {
+  return db.collection('notificationCounters').doc(userId);
+}
+
 export async function createAppNotification(db: FirestoreDb, input: NotificationInput) {
   if (!input.userId) return null;
   const ref = db.collection('appNotifications').doc(notificationId());
@@ -31,7 +37,16 @@ export async function createAppNotification(db: FirestoreDb, input: Notification
     createdAt: input.createdAt || now(),
     ...input,
   };
-  await ref.set(payload);
+  const batch = db.batch();
+  batch.set(ref, payload);
+  if (!payload.read && payload.userId) {
+    batch.set(counterRef(db, payload.userId), {
+      userId: payload.userId,
+      unreadCount: FieldValue.increment(1),
+      updatedAt: payload.createdAt,
+    }, { merge: true });
+  }
+  await batch.commit();
   return payload;
 }
 

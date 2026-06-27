@@ -47,6 +47,8 @@ const PUBLIC_CMS_MEMORY_TTL_MS = 5 * 60 * 1000;
 const PUBLIC_CMS_MEMORY_STALE_MS = 30 * 60 * 1000;
 const LEAD_PAGE_SIZE = 100;
 const LEAD_PAGE_DEFAULT_SINCE_DAYS = 30;
+const LEAD_PAGE_CACHE_SCHEMA = 1;
+const LEAD_PAGE_CACHE_TTL_MS = 30_000;
 const LEAD_ASSIGNMENT_GROUPS = ['all', 'unassigned', 'stale', 'returned', 'assigned'] as const;
 const LEAD_STATUSES = [
   'Lead mới',
@@ -326,6 +328,81 @@ async function countLeadStatuses(db: FirebaseFirestore.Firestore, user: AppConfi
   return Object.fromEntries(LEAD_STATUSES.map((status) => [status, counted.get(status) || 0]));
 }
 
+function leadPageCacheKey(input: {
+  user: AppConfigUser;
+  filters: LeadPageFilters;
+  requestedPage: number;
+  pageSize: number;
+  sinceDays: number;
+  afterDocId: string;
+}) {
+  const hash = createHash('sha1')
+    .update(JSON.stringify({
+      role: input.user.role,
+      uid: input.user.role === 'sales' ? input.user.id : '',
+      filters: input.filters,
+      requestedPage: input.requestedPage,
+      pageSize: input.pageSize,
+      sinceDays: input.sinceDays,
+      afterDocId: input.afterDocId,
+    }))
+    .digest('hex')
+    .slice(0, 32);
+  return `leadPage_${hash}`;
+}
+
+function cacheAgeMs(cached: Record<string, any>) {
+  const generatedAt = Date.parse(String(cached.generatedAt || ''));
+  if (!Number.isFinite(generatedAt)) return Number.POSITIVE_INFINITY;
+  return Date.now() - generatedAt;
+}
+
+async function writeLeadPageCache(input: {
+  db: FirebaseFirestore.Firestore;
+  cacheKey: string;
+  cacheRef: FirebaseFirestore.DocumentReference;
+  latestUpdatedAt: string;
+  total: number;
+  payload: Record<string, unknown>;
+}) {
+  const generatedAt = new Date().toISOString();
+  const payload = { ...input.payload, cached: false, generatedAt };
+  const payloadSize = dashboardPayloadSize(payload);
+
+  if (payloadSize <= DASHBOARD_SUMMARY_CACHE_MAX_BYTES) {
+    await input.cacheRef.set({
+      schema: LEAD_PAGE_CACHE_SCHEMA,
+      latestUpdatedAt: input.latestUpdatedAt,
+      total: input.total,
+      generatedAt,
+      chunkCount: 0,
+      payload,
+    });
+    return;
+  }
+
+  const chunks = splitDashboardPayload(payload);
+  if (chunks.length > DASHBOARD_SUMMARY_CACHE_MAX_CHUNKS) return;
+  const batch = input.db.batch();
+  batch.set(input.cacheRef, {
+    schema: LEAD_PAGE_CACHE_SCHEMA,
+    latestUpdatedAt: input.latestUpdatedAt,
+    total: input.total,
+    generatedAt,
+    chunkCount: chunks.length,
+    payload: null,
+  });
+  chunks.forEach((payloadJson, index) => {
+    batch.set(input.db.collection('appCache').doc(dashboardCacheChunkId(input.cacheKey, index)), {
+      cacheKey: input.cacheKey,
+      index,
+      payloadJson,
+      updatedAt: generatedAt,
+    });
+  });
+  await batch.commit();
+}
+
 async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
   const user = await requireActiveUser(req);
   if (!['admin', 'manager', 'sales'].includes(user.role)) throw new Error('User cannot read leads');
@@ -338,14 +415,33 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
 
   const db = adminDb();
   const baseQuery = buildLeadPageQuery(db, user, filters);
+  const cacheKey = leadPageCacheKey({ user, filters, requestedPage, pageSize, sinceDays, afterDocId });
+  const cacheRef = db.collection('appCache').doc(cacheKey);
 
-  const [countSnap, statusCounts] = await Promise.all([
+  const [latestSnap, countSnap, cacheSnap] = await Promise.all([
+    db.collection('leads').orderBy('updatedAt', 'desc').limit(1).select('updatedAt', 'createdAt').get(),
     baseQuery.count().get(),
-    countLeadStatuses(db, user, filters),
+    cacheRef.get().catch(() => null),
   ]);
+  const latestDoc = latestSnap.docs[0]?.data() || {};
+  const latestUpdatedAt = String(latestDoc.updatedAt || latestDoc.createdAt || '');
   const total = countSnap.data().count;
   const totalPages = Math.ceil(total / pageSize);
   const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+  const cached = cacheSnap?.exists ? cacheSnap.data() || {} : {};
+  if (
+    cached.schema === LEAD_PAGE_CACHE_SCHEMA
+    && cached.latestUpdatedAt === latestUpdatedAt
+    && Number(cached.total || 0) === total
+    && cacheAgeMs(cached) <= LEAD_PAGE_CACHE_TTL_MS
+  ) {
+    const cachedPayload = await readCachedAppPayload(db, cacheKey, cached);
+    if (cachedPayload) {
+      return res.status(200).json({ ...(cachedPayload as Record<string, unknown>), cached: true });
+    }
+  }
+
+  const statusCounts = await countLeadStatuses(db, user, filters);
   let pageQuery = baseQuery;
   let usedCursor = false;
   if (afterDocId && page > 1) {
@@ -359,8 +455,7 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
   const pageSnap = await pageQuery.limit(pageSize).get();
   const leads = pageSnap.docs.map((item) => ({ ...item.data(), id: item.id }));
   const lastDoc = pageSnap.docs[pageSnap.docs.length - 1];
-
-  return res.status(200).json({
+  const payload = {
     leads,
     page,
     pageSize,
@@ -371,7 +466,14 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
     hasNext: page < totalPages,
     nextPageCursor: lastDoc ? { id: lastDoc.id } : null,
     cursorUsed: usedCursor,
-  });
+  };
+
+  await writeLeadPageCache({ db, cacheKey, cacheRef, latestUpdatedAt, total, payload })
+    .catch((error) => {
+      console.warn('[LeadPage] Cache write failed:', error);
+    });
+
+  return res.status(200).json(payload);
 }
 
 async function readLeadStatusCounts(req: VercelRequest, res: VercelResponse) {
@@ -574,7 +676,7 @@ function splitDashboardPayload(payload: unknown) {
   return chunks;
 }
 
-async function readDashboardCachedPayload(db: FirebaseFirestore.Firestore, cacheKey: string, cached: Record<string, any>) {
+async function readCachedAppPayload(db: FirebaseFirestore.Firestore, cacheKey: string, cached: Record<string, any>) {
   if (cached.payload) return cached.payload;
 
   const chunkCount = Number(cached.chunkCount || 0);
@@ -594,7 +696,7 @@ async function readDashboardCachedPayload(db: FirebaseFirestore.Firestore, cache
   try {
     return JSON.parse(json);
   } catch (error) {
-    console.warn('[DashboardSummary] Cached chunk payload is invalid:', error);
+    console.warn('[AppCache] Cached chunk payload is invalid:', error);
     return null;
   }
 }
@@ -678,7 +780,7 @@ async function readDashboardSummary(req: VercelRequest, res: VercelResponse) {
     && cached.latestUpdatedAt === latestUpdatedAt
     && cached.visibleLeadCount === visibleLeadCount
   ) {
-    const cachedPayload = await readDashboardCachedPayload(db, cacheKey, cached);
+    const cachedPayload = await readCachedAppPayload(db, cacheKey, cached);
     if (cachedPayload) {
       rememberDashboardPayload(cacheKey, cachedPayload);
       return res.status(200).json({ ...cachedPayload, cached: true });

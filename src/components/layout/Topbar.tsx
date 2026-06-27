@@ -1,5 +1,5 @@
 import { Bell, CheckCheck, ChevronDown, LogOut, Menu, Search, UserCircle } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,46 +21,62 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [syncWarning, setSyncWarning] = useState('');
 
-  const unread = useMemo(() => notifications.filter((item) => !item.read).length, [notifications]);
-
-  const refreshNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async () => {
     if (!user?.id) {
       setNotifications([]);
       return;
     }
-    setNotifications(notificationService.getForUser(user.id).slice(0, 10));
+    setNotificationsLoading(true);
+    try {
+      const items = await notificationService.getRecentForUser(user.id, 20);
+      setNotifications(items);
+      setUnread(notificationService.getUnreadCount(user.id));
+    } catch (error) {
+      console.warn('[Notifications] Could not load notification list:', error);
+      setSyncWarning('Notification sync đang fallback');
+      setNotifications(notificationService.getForUser(user.id).slice(0, 20));
+    } finally {
+      setNotificationsLoading(false);
+    }
   }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) {
       setNotifications([]);
+      setUnread(0);
       return undefined;
     }
-    return notificationService.subscribeForUser(user.id, (items) => setNotifications(items.slice(0, 10)), () => {
-      void refreshNotifications();
+    setNotifications([]);
+    setUnread(notificationService.getUnreadCount(user.id));
+    return notificationService.subscribeUnreadCounter(user.id, (count) => setUnread(count), () => {
+      setUnread(notificationService.getUnreadCount(user.id));
     });
-  }, [refreshNotifications, user?.id]);
+  }, [user?.id]);
 
   useEffect(() => {
-    const onUpdate = () => void refreshNotifications();
+    const onUpdate = () => {
+      if (!user?.id) return;
+      setUnread(notificationService.getUnreadCount(user.id));
+      if (notificationsOpen) setNotifications(notificationService.getForUser(user.id).slice(0, 20));
+    };
     const onRealtimeError = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
       setSyncWarning(detail || 'Realtime sync đang fallback');
     };
     const onRealtimeOk = () => setSyncWarning('');
     window.addEventListener('metta-notifications-updated', onUpdate);
-    window.addEventListener('focus', onUpdate);
     window.addEventListener('metta-realtime-error', onRealtimeError);
     window.addEventListener('metta-realtime-ok', onRealtimeOk);
     return () => {
       window.removeEventListener('metta-notifications-updated', onUpdate);
-      window.removeEventListener('focus', onUpdate);
       window.removeEventListener('metta-realtime-error', onRealtimeError);
       window.removeEventListener('metta-realtime-ok', onRealtimeOk);
     };
-  }, [refreshNotifications]);
+  }, [notificationsOpen, user?.id]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -72,8 +88,17 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  function toggleNotifications() {
+    setNotificationsOpen((value) => {
+      const next = !value;
+      if (next) void loadNotifications();
+      return next;
+    });
+  }
+
   function openNotification(item: AppNotification) {
     setNotifications((current) => current.map((entry) => (entry.id === item.id ? { ...entry, read: true } : entry)));
+    if (!item.read) setUnread((current) => Math.max(0, current - 1));
     notificationService.markRead(item.id);
     setNotificationsOpen(false);
     if (item.url) navigate(item.url);
@@ -81,6 +106,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
   function markAllRead() {
     setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+    setUnread(0);
     notificationService.markAllRead(user?.id);
   }
 
@@ -110,11 +136,11 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
             </span>
           )}
           <div ref={notificationRef} className="relative">
-            <Button variant="outline" size="icon" aria-label="Mở notifications" onClick={() => setNotificationsOpen((value) => !value)} className="relative">
+            <Button variant="outline" size="icon" aria-label="Mở notifications" onClick={toggleNotifications} className="relative">
               <Bell />
               {unread > 0 && (
                 <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold text-white">
-                  {unread}
+                  {unread > 99 ? '99+' : unread}
                 </span>
               )}
             </Button>
@@ -130,7 +156,12 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   </button>
                 </div>
                 <div className="max-h-96 overflow-y-auto">
-                  {notifications.map((item) => (
+                  {notificationsLoading && (
+                    <div className="px-4 py-8 text-center text-sm font-semibold text-slate-400">
+                      Đang tải notifications...
+                    </div>
+                  )}
+                  {!notificationsLoading && notifications.map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -147,7 +178,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       </div>
                     </button>
                   ))}
-                  {!notifications.length && (
+                  {!notificationsLoading && !notifications.length && (
                     <div className="px-4 py-8 text-center text-sm font-semibold text-slate-400">
                       Chưa có notification mới.
                     </div>

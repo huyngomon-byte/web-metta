@@ -173,10 +173,6 @@ export default function LeadDetailPage() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  useEffect(() => {
-    if (courseDealSizes.length > 0) refresh();
-  }, [courseDealSizes, refresh]);
-
   if (!lead || !id) return <p>Đang tải...</p>;
 
   function set(field: keyof LeadDetailDraft, value: string) {

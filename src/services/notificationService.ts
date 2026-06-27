@@ -2,12 +2,11 @@ import {
   collection,
   doc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
   query,
-  setDoc,
-  updateDoc,
   where,
   writeBatch,
   type Unsubscribe,
@@ -18,8 +17,12 @@ import type { AppNotification } from '@/types/notification';
 
 const USE_FIREBASE = isFirebaseConfigured && !!db;
 const COL_NOTIFICATIONS = 'appNotifications';
+const COL_COUNTERS = 'notificationCounters';
+const NOTIFICATION_LIST_LIMIT = 20;
 
 let cachedNotifications: AppNotification[] = [];
+const cachedUnreadCounts = new Map<string, number>();
+const missingUnreadCounterUsers = new Set<string>();
 
 function now() {
   return new Date().toISOString();
@@ -41,10 +44,27 @@ function readAll(): AppNotification[] {
   return cachedNotifications;
 }
 
+function unreadForUser(userId: string) {
+  return readAll().filter((item) => item.userId === userId && !item.read).length;
+}
+
+function rememberUnreadCount(userId: string, count: number) {
+  cachedUnreadCounts.set(userId, Math.max(0, Math.round(count || 0)));
+}
+
+function counterRef(userId: string) {
+  return doc(db!, COL_COUNTERS, userId);
+}
+
 function writeAll(items: AppNotification[]) {
   cachedNotifications = items
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
     .slice(0, 200);
+  if (!USE_FIREBASE) {
+    new Set(cachedNotifications.map((item) => item.userId).filter(Boolean)).forEach((userId) => {
+      rememberUnreadCount(userId, unreadForUser(userId));
+    });
+  }
   dispatchUpdate();
 }
 
@@ -78,10 +98,61 @@ async function writeRemote(notification: AppNotification) {
     writeAll([notification, ...readAll()]);
     return;
   }
-  await setDoc(doc(db!, COL_NOTIFICATIONS, notification.id), notification);
+  const batch = writeBatch(db!);
+  batch.set(doc(db!, COL_NOTIFICATIONS, notification.id), notification);
+  if (!notification.read && notification.userId) {
+    batch.set(counterRef(notification.userId), {
+      userId: notification.userId,
+      unreadCount: increment(1),
+      updatedAt: now(),
+    }, { merge: true });
+  }
+  await batch.commit();
+}
+
+async function writeCounterCount(userId: string, count: number) {
+  if (!USE_FIREBASE || !userId) return;
+  const batch = writeBatch(db!);
+  batch.set(counterRef(userId), {
+    userId,
+    unreadCount: Math.max(0, Math.round(count || 0)),
+    updatedAt: now(),
+  }, { merge: true });
+  await batch.commit();
 }
 
 export const notificationService = {
+  subscribeUnreadCounter: (userId: string | undefined, callback: (count: number) => void, onError?: (error: unknown) => void): Unsubscribe => {
+    if (!userId) {
+      callback(0);
+      return () => {};
+    }
+
+    if (!USE_FIREBASE) {
+      const count = unreadForUser(userId);
+      rememberUnreadCount(userId, count);
+      callback(count);
+      return () => {};
+    }
+
+    return onSnapshot(counterRef(userId), (snap) => {
+      dispatchRealtimeOk();
+      if (snap.exists()) {
+        missingUnreadCounterUsers.delete(userId);
+      } else {
+        missingUnreadCounterUsers.add(userId);
+      }
+      const count = Number(snap.data()?.unreadCount || 0);
+      rememberUnreadCount(userId, Number.isFinite(count) ? count : 0);
+      callback(notificationService.getUnreadCount(userId));
+    }, (error) => {
+      console.warn('[Notifications] Counter realtime listener failed:', error);
+      dispatchRealtimeError('Notification counter realtime đang fallback');
+      onError?.(error);
+      callback(notificationService.getUnreadCount(userId));
+    });
+  },
+
   subscribeForUser: (userId: string | undefined, callback: (items: AppNotification[]) => void, onError?: (error: unknown) => void): Unsubscribe => {
     if (!userId) {
       callback([]);
@@ -115,11 +186,43 @@ export const notificationService = {
     });
   },
 
+  getUnreadCount: (userId?: string) => {
+    if (!userId) return 0;
+    return cachedUnreadCounts.get(userId) ?? unreadForUser(userId);
+  },
+
   getForUser: (userId?: string) => {
     if (!userId) return [];
     return readAll()
       .filter((item) => item.userId === userId)
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  },
+
+  getRecentForUser: async (userId?: string, pageSize = NOTIFICATION_LIST_LIMIT) => {
+    if (!userId) return [];
+    const safeLimit = Math.max(1, Math.min(50, Math.round(pageSize)));
+    if (!USE_FIREBASE) return notificationService.getForUser(userId).slice(0, safeLimit);
+
+    const snap = await getDocs(query(
+      collection(db!, COL_NOTIFICATIONS),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(safeLimit),
+    ));
+    const items = snap.docs
+      .map((item) => normalizeNotification({ id: item.id, ...item.data() }))
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    mergeCachedForUser(userId, items);
+    const visibleUnread = items.filter((item) => !item.read).length;
+    const syncedUnread = Math.max(visibleUnread, notificationService.getUnreadCount(userId));
+    if (missingUnreadCounterUsers.has(userId) || visibleUnread > notificationService.getUnreadCount(userId)) {
+      missingUnreadCounterUsers.delete(userId);
+      rememberUnreadCount(userId, syncedUnread);
+      void writeCounterCount(userId, syncedUnread).catch((error) => {
+        console.warn('[Notifications] Could not sync notification counter:', error);
+      });
+    }
+    return items;
   },
 
   notifyLeadAssigned: (lead: Pick<Lead, 'id' | 'fullName' | 'studentName' | 'parentName' | 'phone'>, salesId: string, assignedByName?: string, auto = false) => {
@@ -145,10 +248,24 @@ export const notificationService = {
 
   markRead: (id: string) => {
     const existing = readAll();
+    const target = existing.find((item) => item.id === id);
+    const targetUserId = target && !target.read ? target.userId : '';
     const next = existing.map((item) => (item.id === id ? { ...item, read: true } : item));
+    if (targetUserId) rememberUnreadCount(targetUserId, notificationService.getUnreadCount(targetUserId) - 1);
     writeAll(next);
     if (USE_FIREBASE) {
-      void updateDoc(doc(db!, COL_NOTIFICATIONS, id), { read: true }).catch((error) => {
+      void (async () => {
+        const batch = writeBatch(db!);
+        batch.update(doc(db!, COL_NOTIFICATIONS, id), { read: true });
+        if (targetUserId) {
+          batch.set(counterRef(targetUserId), {
+            userId: targetUserId,
+            unreadCount: notificationService.getUnreadCount(targetUserId),
+            updatedAt: now(),
+          }, { merge: true });
+        }
+        await batch.commit();
+      })().catch((error) => {
         console.warn('[Notifications] Could not mark notification read:', error);
       });
     }
@@ -158,6 +275,7 @@ export const notificationService = {
   markAllRead: (userId?: string) => {
     if (!userId) return [];
     const next = readAll().map((item) => (item.userId === userId ? { ...item, read: true } : item));
+    rememberUnreadCount(userId, 0);
     writeAll(next);
     if (USE_FIREBASE) {
       void (async () => {
@@ -167,6 +285,11 @@ export const notificationService = {
           .filter((item) => normalizeNotification({ id: item.id, ...item.data() }).read === false)
           .slice(0, 450)
           .forEach((item) => batch.update(item.ref, { read: true }));
+        batch.set(counterRef(userId), {
+          userId,
+          unreadCount: 0,
+          updatedAt: now(),
+        }, { merge: true });
         await batch.commit();
       })().catch((error) => {
         console.warn('[Notifications] Could not mark all notifications read:', error);

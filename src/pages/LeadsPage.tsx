@@ -422,7 +422,6 @@ export default function LeadsPage() {
   const [detailLead, setDetailLead] = useState<Lead | null>(null);
   const [quickLead, setQuickLead] = useState({ parentName: '', studentName: '', phone: '', centerName: '', assignedTo: '' });
   const leadImportFileInputRef = useRef<HTMLInputElement | null>(null);
-  const refreshedForCourseDealSizesRef = useRef(false);
   const [leadImportOpen, setLeadImportOpen] = useState(false);
   const [leadImportFileName, setLeadImportFileName] = useState('');
   const [leadImportParsed, setLeadImportParsed] = useState<ParsedLeadImportResult | null>(null);
@@ -456,6 +455,13 @@ export default function LeadsPage() {
     setCallLogs(await callCenterService.getLogs());
   }, []);
 
+  const openLeadDetail = useCallback((lead: Lead) => {
+    setDetailLead(lead);
+    void leadService.getLead(lead.id).then((freshLead) => {
+      if (freshLead) setDetailLead(freshLead);
+    }).catch(() => {});
+  }, []);
+
   useEffect(() => {
     userService.getUsers().then(setUsers);
     sourceConfigService.getConfigs().then(setSourceConfigs);
@@ -466,24 +472,23 @@ export default function LeadsPage() {
     void refreshCallLogs();
     const onUpdate = () => void refreshCallLogs();
     window.addEventListener('metta-call-logs-updated', onUpdate);
-    window.addEventListener('focus', onUpdate);
     return () => {
       window.removeEventListener('metta-call-logs-updated', onUpdate);
-      window.removeEventListener('focus', onUpdate);
     };
   }, [refreshCallLogs]);
 
   useEffect(() => {
-    if (courseDealSizes.length > 0 && !refreshedForCourseDealSizesRef.current) {
-      refreshedForCourseDealSizesRef.current = true;
-      void refresh();
-    }
-  }, [courseDealSizes, refresh]);
-
-  useEffect(() => {
     if (!detailLead) return;
     const freshLead = leads.find((lead) => lead.id === detailLead.id);
-    if (freshLead && freshLead.updatedAt !== detailLead.updatedAt) setDetailLead(freshLead);
+    const freshTime = Date.parse(freshLead?.updatedAt || '');
+    const detailTime = Date.parse(detailLead.updatedAt || '');
+    if (
+      freshLead
+      && freshLead.updatedAt !== detailLead.updatedAt
+      && (!Number.isFinite(detailTime) || !Number.isFinite(freshTime) || freshTime >= detailTime)
+    ) {
+      setDetailLead(freshLead);
+    }
   }, [detailLead, leads]);
 
   const salesOptions = useMemo(
@@ -1283,9 +1288,9 @@ export default function LeadsPage() {
       />
 
       {view === 'table' ? (
-        <LeadsTable leads={filtered} canAssign={canAssign} onEdit={setDetailLead} onDetail={setDetailLead} onDelete={removeLead} onCall={callLead} callLogs={callLogs} sourceConfigs={sourceConfigs} courseDealSizes={courseDealSizes} />
+        <LeadsTable leads={filtered} canAssign={canAssign} onEdit={openLeadDetail} onDetail={openLeadDetail} onDelete={removeLead} onCall={callLead} callLogs={callLogs} sourceConfigs={sourceConfigs} courseDealSizes={courseDealSizes} />
       ) : (
-        <Kanban leads={filtered} statusCounts={statusCounts} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={setDetailLead} onCall={callLead} callLogs={callLogs} />
+        <Kanban leads={filtered} statusCounts={statusCounts} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={openLeadDetail} onCall={callLead} callLogs={callLogs} />
       )}
 
       <div className={view === 'kanban' ? 'mb-20' : undefined}>
