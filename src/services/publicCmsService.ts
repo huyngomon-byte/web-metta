@@ -305,8 +305,30 @@ const LOCAL_SNAPSHOT: PublicCmsSnapshot = {
 const PUBLIC_CMS_FETCH_TIMEOUT_MS = 6000;
 const SNAPSHOT_REQUEST_DEDUPE_MS = 500;
 const SNAPSHOT_MEMORY_TTL_MS = 5 * 60 * 1000;
+const PUBLIC_CMS_BYPASS_CACHE_KEY = 'metta:publicCmsBypassCacheUntil';
 let snapshotCache: { snapshot: PublicCmsSnapshot; expiresAt: number } | null = null;
 let snapshotRequest: Promise<PublicCmsSnapshot> | null = null;
+
+function clearSnapshotCache() {
+  snapshotCache = null;
+  snapshotRequest = null;
+}
+
+function shouldBypassPublicCmsCache() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return Number(window.localStorage.getItem(PUBLIC_CMS_BYPASS_CACHE_KEY) || 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('metta:public-cms-published', clearSnapshotCache);
+  window.addEventListener('storage', (event) => {
+    if (event.key === PUBLIC_CMS_BYPASS_CACHE_KEY) clearSnapshotCache();
+  });
+}
 
 function hasUsableHomepageSections(items: PageSection[]) {
   const visibleTypes = new Set(items.filter((section) => section.visible).map((section) => section.type));
@@ -394,13 +416,19 @@ function normalizeRemoteSnapshot(input: Partial<PublicCmsSnapshot>): PublicCmsSn
   };
 }
 
-async function loadRemoteSnapshot() {
+async function loadRemoteSnapshot(forceRefresh = false) {
   if (typeof window === 'undefined') return null;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), PUBLIC_CMS_FETCH_TIMEOUT_MS);
+  const url = forceRefresh
+    ? `/api/app-config?id=publicCms&fresh=1&t=${Date.now()}`
+    : '/api/app-config?id=publicCms';
   try {
-    const response = await fetch('/api/app-config?id=publicCms', {
-      headers: { Accept: 'application/json' },
+    const response = await fetch(url, {
+      cache: forceRefresh ? 'no-store' : 'default',
+      headers: forceRefresh
+        ? { Accept: 'application/json', 'Cache-Control': 'no-cache' }
+        : { Accept: 'application/json' },
       signal: controller.signal,
     });
     if (!response.ok) return null;
@@ -416,9 +444,10 @@ async function loadRemoteSnapshot() {
 async function getSnapshot() {
   if (typeof window === 'undefined') return LOCAL_SNAPSHOT;
   const now = Date.now();
-  if (snapshotCache && snapshotCache.expiresAt > now) return snapshotCache.snapshot;
+  const bypassCache = shouldBypassPublicCmsCache();
+  if (!bypassCache && snapshotCache && snapshotCache.expiresAt > now) return snapshotCache.snapshot;
   if (!snapshotRequest) {
-    snapshotRequest = loadRemoteSnapshot()
+    snapshotRequest = loadRemoteSnapshot(bypassCache)
       .then((snapshot) => {
         const resolved = snapshot || snapshotCache?.snapshot || LOCAL_SNAPSHOT;
         snapshotCache = { snapshot: resolved, expiresAt: Date.now() + SNAPSHOT_MEMORY_TTL_MS };
@@ -434,6 +463,7 @@ async function getSnapshot() {
 }
 
 export const publicCmsService = {
+  clearCache: clearSnapshotCache,
   getPages: async () => clone((await getSnapshot()).pages),
   getPage: async (id: string) => clone((await getSnapshot()).pages.find((page) => page.id === id)),
   getPageBySlug: async (slug: string) => clone((await getSnapshot()).pages.find((page) => page.slug === slug && page.status === 'published')),

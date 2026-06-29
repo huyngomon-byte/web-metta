@@ -45,6 +45,7 @@ const FIRESTORE_TIMEOUT_MS = 2500;
 let lastWriteError: string | null = null;
 let lastPublishError: string | null = null;
 let publishTimer: number | null = null;
+const PUBLIC_CMS_BYPASS_CACHE_KEY = 'metta:publicCmsBypassCacheUntil';
 
 type PublicCmsSnapshotPayload = {
   pages: CmsPage[];
@@ -508,6 +509,10 @@ function publicSnapshotFromStore(): PublicCmsSnapshotPayload {
 }
 
 async function publishPublicSnapshotNow() {
+  if (publishTimer) {
+    window.clearTimeout(publishTimer);
+    publishTimer = null;
+  }
   lastPublishError = null;
   const user = auth?.currentUser;
   if (!user) {
@@ -527,6 +532,12 @@ async function publishPublicSnapshotNow() {
   const payload = await response.json().catch(() => ({})) as { error?: string };
   if (!response.ok) {
     throw new Error(payload.error || 'Khong publish duoc public CMS snapshot.');
+  }
+  try {
+    window.localStorage.setItem(PUBLIC_CMS_BYPASS_CACHE_KEY, String(Date.now() + 2 * 60 * 1000));
+    window.dispatchEvent(new Event('metta:public-cms-published'));
+  } catch {
+    // Public cache bypass is only a browser convenience after CMS saves.
   }
   return payload;
 }

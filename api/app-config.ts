@@ -42,7 +42,7 @@ type AppConfigUser = {
 };
 
 const PUBLIC_CMS_NO_STORE_HEADER = 'no-store, max-age=0, must-revalidate';
-const PUBLIC_CMS_CACHE_HEADER = 'public, max-age=300, stale-while-revalidate=1800';
+const PUBLIC_CMS_CACHE_HEADER = 'public, max-age=30, stale-while-revalidate=300';
 const PUBLIC_CMS_MEMORY_TTL_MS = 5 * 60 * 1000;
 const PUBLIC_CMS_MEMORY_STALE_MS = 30 * 60 * 1000;
 const LEAD_PAGE_SIZE = 100;
@@ -182,9 +182,9 @@ async function readPublicCmsSnapshot(): Promise<PublicCmsSnapshot> {
   };
 }
 
-async function readCachedPublicCmsSnapshot(): Promise<{ snapshot: PublicCmsSnapshot; cache: 'fresh' | 'refreshed' | 'stale' }> {
+async function readCachedPublicCmsSnapshot(forceRefresh = false): Promise<{ snapshot: PublicCmsSnapshot; cache: 'fresh' | 'refreshed' | 'stale' }> {
   const nowMs = Date.now();
-  if (publicCmsMemoryCache && publicCmsMemoryCache.expiresAt > nowMs) {
+  if (!forceRefresh && publicCmsMemoryCache && publicCmsMemoryCache.expiresAt > nowMs) {
     return { snapshot: publicCmsMemoryCache.snapshot, cache: 'fresh' };
   }
 
@@ -969,13 +969,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const id = String(queryValue(req.query?.id) || req.body?.id || '');
 
     if (req.method === 'GET' && id === 'publicCms') {
-      res.setHeader?.('Cache-Control', PUBLIC_CMS_CACHE_HEADER);
-      const cachedSnapshot = await readCachedPublicCmsSnapshot().catch((error) => {
+      const forceRefresh = queryValue(req.query?.fresh) === '1';
+      res.setHeader?.('Cache-Control', forceRefresh ? PUBLIC_CMS_NO_STORE_HEADER : PUBLIC_CMS_CACHE_HEADER);
+      const cachedSnapshot = await readCachedPublicCmsSnapshot(forceRefresh).catch((error) => {
         console.warn('[PublicCMS] Cannot read Firestore public CMS:', error);
         return null;
       });
       if (cachedSnapshot) {
-        res.setHeader?.('X-Public-CMS-Source', cachedSnapshot.cache);
+        res.setHeader?.('X-Public-CMS-Source', forceRefresh ? 'fresh' : cachedSnapshot.cache);
         return res.status(200).json(cachedSnapshot.snapshot);
       }
 

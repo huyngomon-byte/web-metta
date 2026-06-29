@@ -8,6 +8,7 @@ import { DEFAULT_COURSE_DEAL_SIZE, DEFAULT_DEAL_CURRENCY, PUBLIC_PROGRAMS, SUMME
 import { useThemeSettings } from '@/hooks/useCms';
 import { formatCurrency } from '@/lib/utils';
 import { cmsService } from '@/services/cmsService';
+import { publicCmsService } from '@/services/publicCmsService';
 import type { HighlightCard, ProgramCms, ProgramTemplate, RoadmapCard, SkillPetal, SummerStat, SummerAudienceItem, SummerModule, SummerShowcaseItem, SummerClassInfoRow, SummerGalleryImage, SummerSectionKey } from '@/types/cms';
 
 const DEFAULT_PROGRAMS: ProgramCms[] = PUBLIC_PROGRAMS.map((program) => ({
@@ -1497,6 +1498,8 @@ export default function ProgramsCmsPage() {
   const [programs, setPrograms] = useState<ProgramCms[]>(DEFAULT_PROGRAMS);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -1539,10 +1542,22 @@ export default function ProgramsCmsPage() {
       programTemplate: programTemplateOf(program),
     }));
     setSaving(true);
+    setSaved(false);
+    setSaveMessage('');
+    setSaveError('');
     try {
       await cmsService.saveSettings({ ...settings, programs: programsForSave });
+      const publishResult = await cmsService.publishPublicSnapshot();
+      if (!publishResult && cmsService.getLastPublishError()) {
+        throw new Error(cmsService.getLastPublishError() || 'Không publish được public CMS.');
+      }
+      publicCmsService.clearCache();
       setSaved(true);
+      setSaveMessage('Đã lưu lên Firestore và cập nhật website public.');
       setTimeout(() => setSaved(false), 2500);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Không lưu được chương trình.';
+      setSaveError(cmsService.getLastWriteError() || cmsService.getLastPublishError() || message);
     } finally {
       setSaving(false);
     }
@@ -1559,6 +1574,15 @@ export default function ProgramsCmsPage() {
           <Save /> {saving ? 'Đang lưu...' : saved ? '✓ Đã lưu' : 'Lưu thay đổi'}
         </Button>
       </div>
+      {(saveMessage || saveError) && (
+        <div className={`rounded-lg border px-4 py-3 text-sm font-semibold ${
+          saveError
+            ? 'border-red-200 bg-red-50 text-red-700'
+            : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+        }`}>
+          {saveError || saveMessage}
+        </div>
+      )}
 
       <div className="flex flex-col gap-4">
         {programs.map((program, i) => (
