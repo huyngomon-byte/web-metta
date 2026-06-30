@@ -384,7 +384,10 @@ function ensureMettaPlusDefaultSections(items: PageSection[]) {
   const existingTypes = new Set(items.map((section) => section.type));
   const additions = METTA_PLUS_DEFAULT_SECTION_IDS
     .map((id) => PUBLIC_SECTIONS.find((section) => section.id === id))
-    .filter((section): section is PageSection => Boolean(section) && !existingTypes.has(section.type));
+    .filter((section): section is PageSection => {
+      if (!section) return false;
+      return !existingTypes.has(section.type);
+    });
   const combined = [...items, ...additions].filter((section) => METTA_PLUS_SPLIT_TYPES.has(section.type));
   return combined
     .sort((a, b) => {

@@ -72,7 +72,7 @@ export function useLeads({
       const result = await leadService.getNumberedLeadsPage({
         page: safeTarget,
         pageSize,
-        afterDocId: numberedCursorCacheRef.current.get(safeTarget),
+        cursorToken: numberedCursorCacheRef.current.get(safeTarget),
         sinceDays,
         dateFrom,
         dateTo,
@@ -93,8 +93,8 @@ export function useLeads({
       const cache = numberedPageCacheRef.current;
       cache.delete(result.page);
       cache.set(result.page, result.leads);
-      if (result.nextPageCursor?.id) {
-        numberedCursorCacheRef.current.set(result.page + 1, result.nextPageCursor.id);
+      if (result.nextPageCursor?.token) {
+        numberedCursorCacheRef.current.set(result.page + 1, result.nextPageCursor.token);
       }
       while (cache.size > 5) {
         const oldestPage = cache.keys().next().value as number | undefined;

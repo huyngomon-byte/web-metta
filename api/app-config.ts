@@ -47,7 +47,8 @@ const PUBLIC_CMS_MEMORY_TTL_MS = 5 * 60 * 1000;
 const PUBLIC_CMS_MEMORY_STALE_MS = 30 * 60 * 1000;
 const LEAD_PAGE_SIZE = 100;
 const LEAD_PAGE_DEFAULT_SINCE_DAYS = 30;
-const LEAD_PAGE_CACHE_SCHEMA = 1;
+const LEAD_PAGE_CACHE_SCHEMA = 2;
+const LEAD_PAGE_CURSOR_CACHE_SCHEMA = 1;
 const LEAD_PAGE_CACHE_TTL_MS = 30_000;
 const LEAD_DATABASE_SUMMARY_CACHE_SCHEMA = 1;
 const LEAD_DATABASE_SUMMARY_CACHE_TTL_MS = 60_000;
@@ -110,6 +111,15 @@ type LeadPageFilters = {
   course: string;
   dateFrom: string;
   dateTo: string;
+};
+
+type LeadPageCursorToken = {
+  schema: number;
+  scopeHash: string;
+  page: number;
+  docId: string;
+  latestUpdatedAt: string;
+  total: number;
 };
 
 type DashboardSummaryFilters = {
@@ -380,33 +390,123 @@ function uniqueSorted(values: unknown[]) {
     .sort((a, b) => a.localeCompare(b, 'vi'));
 }
 
-function leadPageCacheKey(input: {
+function leadPageScopeHash(input: {
   user: AppConfigUser;
   filters: LeadPageFilters;
-  requestedPage: number;
   pageSize: number;
   sinceDays: number;
-  afterDocId: string;
 }) {
-  const hash = createHash('sha1')
+  return createHash('sha1')
     .update(JSON.stringify({
       role: input.user.role,
       uid: input.user.role === 'sales' ? input.user.id : '',
       filters: input.filters,
-      requestedPage: input.requestedPage,
       pageSize: input.pageSize,
       sinceDays: input.sinceDays,
-      afterDocId: input.afterDocId,
+    }))
+    .digest('hex')
+    .slice(0, 32);
+}
+
+function leadPageCacheKey(input: {
+  scopeHash: string;
+  requestedPage: number;
+}) {
+  const hash = createHash('sha1')
+    .update(JSON.stringify({
+      scopeHash: input.scopeHash,
+      requestedPage: input.requestedPage,
     }))
     .digest('hex')
     .slice(0, 32);
   return `leadPage_${hash}`;
 }
 
+function leadPageCursorCacheKey(scopeHash: string) {
+  return `leadPageCursors_${scopeHash}`;
+}
+
 function cacheAgeMs(cached: Record<string, any>) {
   const generatedAt = Date.parse(String(cached.generatedAt || ''));
   if (!Number.isFinite(generatedAt)) return Number.POSITIVE_INFINITY;
   return Date.now() - generatedAt;
+}
+
+function encodeLeadPageCursor(cursor: Omit<LeadPageCursorToken, 'schema'>) {
+  return Buffer.from(JSON.stringify({ schema: LEAD_PAGE_CURSOR_CACHE_SCHEMA, ...cursor })).toString('base64url');
+}
+
+function decodeLeadPageCursor(value?: string): LeadPageCursorToken | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<LeadPageCursorToken>;
+    if (
+      parsed.schema !== LEAD_PAGE_CURSOR_CACHE_SCHEMA
+      || typeof parsed.scopeHash !== 'string'
+      || typeof parsed.docId !== 'string'
+      || typeof parsed.latestUpdatedAt !== 'string'
+      || !Number.isInteger(parsed.page)
+      || !Number.isInteger(parsed.total)
+    ) return null;
+    const page = Number(parsed.page);
+    const total = Number(parsed.total);
+    return {
+      schema: parsed.schema,
+      scopeHash: parsed.scopeHash,
+      page,
+      docId: parsed.docId,
+      latestUpdatedAt: parsed.latestUpdatedAt,
+      total,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function leadPageCursorIsUsable(
+  cursor: LeadPageCursorToken | null,
+  input: { scopeHash: string; latestUpdatedAt: string; total: number; page: number },
+) {
+  return Boolean(
+    cursor
+    && cursor.scopeHash === input.scopeHash
+    && cursor.latestUpdatedAt === input.latestUpdatedAt
+    && cursor.total === input.total
+    && cursor.page > 1
+    && cursor.page <= input.page
+    && cursor.docId,
+  );
+}
+
+function readCachedLeadPageCursors(
+  cached: Record<string, any>,
+  input: { scopeHash: string; latestUpdatedAt: string; total: number; page: number },
+) {
+  if (
+    cached.schema !== LEAD_PAGE_CURSOR_CACHE_SCHEMA
+    || cached.latestUpdatedAt !== input.latestUpdatedAt
+    || Number(cached.total || 0) !== input.total
+    || cacheAgeMs(cached) > LEAD_PAGE_CACHE_TTL_MS
+  ) return [];
+
+  const rawCursors = cached.cursors && typeof cached.cursors === 'object' ? cached.cursors : {};
+  return Object.values(rawCursors)
+    .map((value) => decodeLeadPageCursor(String(value || '')))
+    .filter((cursor): cursor is LeadPageCursorToken => leadPageCursorIsUsable(cursor, input))
+    .sort((a, b) => b.page - a.page);
+}
+
+function leadDocMatchesPageScope(data: FirebaseFirestore.DocumentData, user: AppConfigUser, filters: LeadPageFilters) {
+  if (user.role === 'sales' && String(data.assignedTo || '') !== user.id) return false;
+  if (user.role !== 'sales' && filters.assignedTo && String(data.assignedTo || '') !== filters.assignedTo) return false;
+  if (filters.status && String(data.status || '') !== filters.status) return false;
+  if (filters.source && String(data.source || '') !== filters.source) return false;
+  if (filters.centerName && String(data.centerName || '') !== filters.centerName) return false;
+  if (filters.course && String(data.interestedCourse || '') !== filters.course) return false;
+  const createdAt = String(data.createdAt || '');
+  if (!createdAt || createdAt < filters.dateFrom) return false;
+  if (filters.dateTo && createdAt > filters.dateTo) return false;
+  return true;
 }
 
 async function writeLeadPageCache(input: {
@@ -463,24 +563,29 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
   const pageSize = positiveInteger(queryValue(req.query?.pageSize), LEAD_PAGE_SIZE, LEAD_PAGE_SIZE);
   const sinceDays = positiveInteger(queryValue(req.query?.sinceDays), LEAD_PAGE_DEFAULT_SINCE_DAYS, 3_650);
   const filters = readLeadPageFilters(req, sinceDays);
-  const afterDocId = cleanQueryValue(req.query?.afterDocId);
+  const requestedCursorToken = cleanQueryValue(req.query?.cursorToken);
 
   const db = adminDb();
   const baseQuery = buildLeadPageQuery(db, user, filters);
-  const cacheKey = leadPageCacheKey({ user, filters, requestedPage, pageSize, sinceDays, afterDocId });
+  const scopeHash = leadPageScopeHash({ user, filters, pageSize, sinceDays });
+  const cacheKey = leadPageCacheKey({ scopeHash, requestedPage });
   const cacheRef = db.collection('appCache').doc(cacheKey);
+  const cursorCacheRef = db.collection('appCache').doc(leadPageCursorCacheKey(scopeHash));
 
-  const [latestSnap, countSnap, cacheSnap] = await Promise.all([
+  const [latestSnap, countSnap, cacheSnap, cursorCacheSnap] = await Promise.all([
     db.collection('leads').orderBy('updatedAt', 'desc').limit(1).select('updatedAt', 'createdAt').get(),
     baseQuery.count().get(),
     cacheRef.get().catch(() => null),
+    cursorCacheRef.get().catch(() => null),
   ]);
   const latestDoc = latestSnap.docs[0]?.data() || {};
   const latestUpdatedAt = String(latestDoc.updatedAt || latestDoc.createdAt || '');
   const total = countSnap.data().count;
   const totalPages = Math.ceil(total / pageSize);
   const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+  const pageOffset = (page - 1) * pageSize;
   const cached = cacheSnap?.exists ? cacheSnap.data() || {} : {};
+  const cursorCache = cursorCacheSnap?.exists ? cursorCacheSnap.data() || {} : {};
   if (
     cached.schema === LEAD_PAGE_CACHE_SCHEMA
     && cached.latestUpdatedAt === latestUpdatedAt
@@ -494,19 +599,37 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
   }
 
   const statusCounts = await countLeadStatuses(db, user, filters);
+  const requestedCursor = decodeLeadPageCursor(requestedCursorToken);
+  const validCursorInput = { scopeHash, latestUpdatedAt, total, page };
+  const cachedCursors = readCachedLeadPageCursors(cursorCache, validCursorInput);
+  const selectedCursor = [
+    ...(leadPageCursorIsUsable(requestedCursor, validCursorInput) ? [requestedCursor as LeadPageCursorToken] : []),
+    ...cachedCursors,
+  ].sort((a, b) => b.page - a.page)[0] || null;
+
   let pageQuery = baseQuery;
-  let usedCursor = false;
-  if (afterDocId && page > 1) {
-    const cursorSnap = await db.collection('leads').doc(afterDocId).get().catch(() => null);
-    if (cursorSnap?.exists) {
-      pageQuery = pageQuery.startAfter(cursorSnap);
-      usedCursor = true;
+  let cursorUsed = false;
+  if (selectedCursor) {
+    const cursorSnap = await db.collection('leads').doc(selectedCursor.docId).get().catch(() => null);
+    if (cursorSnap?.exists && leadDocMatchesPageScope(cursorSnap.data() || {}, user, filters)) {
+      const remainingOffset = Math.max(0, page - selectedCursor.page) * pageSize;
+      pageQuery = baseQuery.startAfter(cursorSnap);
+      if (remainingOffset) pageQuery = pageQuery.offset(remainingOffset);
+      cursorUsed = true;
     }
   }
-  if (!usedCursor) pageQuery = pageQuery.offset((page - 1) * pageSize);
-  const pageSnap = await pageQuery.limit(pageSize).get();
+
+  if (!cursorUsed) pageQuery = baseQuery.offset(pageOffset);
+  let pageSnap = await pageQuery.limit(pageSize).get();
+  if (cursorUsed && pageSnap.empty && total > pageOffset) {
+    pageSnap = await baseQuery.offset(pageOffset).limit(pageSize).get();
+    cursorUsed = false;
+  }
   const leads = pageSnap.docs.map((item) => ({ ...item.data(), id: item.id }));
   const lastDoc = pageSnap.docs[pageSnap.docs.length - 1];
+  const nextPageCursor = lastDoc && page < totalPages
+    ? { token: encodeLeadPageCursor({ scopeHash, page: page + 1, docId: lastDoc.id, latestUpdatedAt, total }) }
+    : null;
   const payload = {
     leads,
     page,
@@ -516,14 +639,34 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
     statusCounts,
     hasPrevious: page > 1,
     hasNext: page < totalPages,
-    nextPageCursor: lastDoc ? { id: lastDoc.id } : null,
-    cursorUsed: usedCursor,
+    nextPageCursor,
   };
 
-  await writeLeadPageCache({ db, cacheKey, cacheRef, latestUpdatedAt, total, payload })
-    .catch((error) => {
-      console.warn('[LeadPage] Cache write failed:', error);
-    });
+  await Promise.all([
+    writeLeadPageCache({ db, cacheKey, cacheRef, latestUpdatedAt, total, payload })
+      .catch((error) => {
+        console.warn('[LeadPage] Cache write failed:', error);
+      }),
+    nextPageCursor
+      ? (() => {
+        const cursorPayload = {
+        schema: LEAD_PAGE_CURSOR_CACHE_SCHEMA,
+        latestUpdatedAt,
+        total,
+        generatedAt: new Date().toISOString(),
+        cursors: { [String(page + 1)]: nextPageCursor.token },
+        };
+        const canMergeCursorCache = cursorCache.schema === LEAD_PAGE_CURSOR_CACHE_SCHEMA
+          && cursorCache.latestUpdatedAt === latestUpdatedAt
+          && Number(cursorCache.total || 0) === total;
+        return (canMergeCursorCache
+          ? cursorCacheRef.set(cursorPayload, { merge: true })
+          : cursorCacheRef.set(cursorPayload)).catch((error) => {
+          console.warn('[LeadPage] Cursor cache write failed:', error);
+        });
+      })()
+      : Promise.resolve(),
+  ]);
 
   return res.status(200).json(payload);
 }

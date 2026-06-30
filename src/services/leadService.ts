@@ -69,7 +69,7 @@ type LeadPageOptions = {
 export type LeadNumberedPageOptions = {
   page?: number;
   pageSize?: number;
-  afterDocId?: string;
+  cursorToken?: string;
   sinceDays?: number;
   dateFrom?: string;
   dateTo?: string;
@@ -89,7 +89,7 @@ export type LeadNumberedPageResult = {
   hasPrevious: boolean;
   hasNext: boolean;
   statusCounts: Record<string, number>;
-  nextPageCursor?: { id: string } | null;
+  nextPageCursor?: { token: string } | null;
 };
 
 export type LeadAssignmentGroup = 'all' | 'unassigned' | 'stale' | 'returned' | 'assigned';
@@ -761,7 +761,7 @@ async function fetchRemoteNumberedLeadPage(options: LeadNumberedPageOptions, pag
     sinceDays: String(options.sinceDays ?? DEFAULT_LEADS_SINCE_DAYS),
   });
   appendLeadPageFilterParams(params, options);
-  if (options.afterDocId) params.set('afterDocId', options.afterDocId);
+  if (options.cursorToken) params.set('cursorToken', options.cursorToken);
   params.set('id', 'leadPage');
   const response = await fetch(`/api/app-config?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -781,7 +781,7 @@ async function fetchRemoteNumberedLeadPage(options: LeadNumberedPageOptions, pag
     hasPrevious: Boolean(payload.hasPrevious),
     hasNext: Boolean(payload.hasNext),
     statusCounts: payload.statusCounts || {},
-    nextPageCursor: payload.nextPageCursor || null,
+    nextPageCursor: payload.nextPageCursor?.token ? { token: String(payload.nextPageCursor.token) } : null,
   };
 }
 
@@ -980,11 +980,11 @@ export const leadService = {
 
     const first = await fetchRemoteNumberedLeadPage({ ...options, page: 1 }, pageSize, 1);
     const allLeads = [...first.leads];
-    let afterDocId = first.nextPageCursor?.id;
+    let cursorToken = first.nextPageCursor?.token;
     for (let page = 2; page <= first.totalPages; page += 1) {
-      const next = await fetchRemoteNumberedLeadPage({ ...options, page, afterDocId }, pageSize, page);
+      const next = await fetchRemoteNumberedLeadPage({ ...options, page, cursorToken }, pageSize, page);
       allLeads.push(...next.leads);
-      afterDocId = next.nextPageCursor?.id;
+      cursorToken = next.nextPageCursor?.token;
     }
     const byId = new Map<string, Lead>();
     allLeads.forEach((lead) => byId.set(lead.id, lead));
