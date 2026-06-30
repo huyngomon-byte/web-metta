@@ -410,7 +410,7 @@ export default function LeadsPage() {
   const [filters, setFilters] = useState(defaultLeadFilters);
   const isSalesUser = user?.role === 'sales';
   const effectiveAssignedTo = isSalesUser ? (user?.id || '') : filters.assignedTo;
-  const { leads, refresh, page, totalPages, totalLeads, statusCounts, goToPage, loadingPage } = useLeads({
+  const { leads, refresh, page, totalPages, totalLeads, goToPage, loadingPage } = useLeads({
     realtime: false,
     mode: 'numbered',
     pageSize: LEADS_PAGE_SIZE,
@@ -1296,7 +1296,7 @@ export default function LeadsPage() {
       {view === 'table' ? (
         <LeadsTable leads={filtered} canAssign={canAssign} onEdit={openLeadDetail} onDetail={openLeadDetail} onDelete={removeLead} onCall={callLead} callLogs={callLogs} sourceConfigs={sourceConfigs} courseDealSizes={courseDealSizes} />
       ) : (
-        <Kanban leads={filtered} statusCounts={statusCounts} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={openLeadDetail} onCall={callLead} callLogs={callLogs} />
+        <Kanban leads={filtered} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={openLeadDetail} onCall={callLead} callLogs={callLogs} />
       )}
 
       <div className={view === 'kanban' ? 'mb-20' : undefined}>
@@ -2182,7 +2182,6 @@ function CallLogInline({ log }: { log?: CallLog }) {
 
 function Kanban({
   leads,
-  statusCounts,
   salesOptions,
   canAssign,
   refresh,
@@ -2197,7 +2196,6 @@ function Kanban({
   callLogs,
 }: {
   leads: Lead[];
-  statusCounts: Record<string, number>;
   salesOptions: AdminUser[];
   canAssign: boolean;
   refresh: () => Promise<void>;
@@ -2332,7 +2330,7 @@ function Kanban({
             priorityForLead(sourceConfigs, b) - priorityForLead(sourceConfigs, a) ||
             (b.createdAt || '').localeCompare(a.createdAt || ''),
           );
-        const statusTotal = statusCounts[status] ?? colLeads.length;
+        const statusTotal = colLeads.length;
         const isDropTarget = dragOverStatus === status;
 
         return (
@@ -2360,11 +2358,6 @@ function Kanban({
               {!colLeads.length && statusTotal === 0 && (
                 <div className="rounded-lg border-2 border-dashed border-slate-200 bg-white/40 p-10 text-center text-xs font-semibold text-slate-400">
                   {isDropTarget ? 'Thả vào đây' : 'Trống'}
-                </div>
-              )}
-              {!colLeads.length && statusTotal > 0 && (
-                <div className="rounded-lg border-2 border-dashed border-slate-200 bg-white/40 p-10 text-center text-xs font-semibold text-slate-400">
-                  {isDropTarget ? 'Thả vào đây' : 'Không có trong trang này'}
                 </div>
               )}
               {colLeads.map((lead) => (
