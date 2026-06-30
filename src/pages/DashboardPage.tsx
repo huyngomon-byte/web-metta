@@ -100,6 +100,19 @@ function isNonEmptyString(value?: string): value is string {
   return Boolean(value);
 }
 
+function duplicatePhoneKey(phone?: string) {
+  return String(phone || '').replace(/\D/g, '');
+}
+
+function duplicateStudentKey(lead: Lead) {
+  const name = String(lead.studentName || (lead.contactType === 'student' ? lead.fullName : '') || '').trim();
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 function ageGroup(age?: string) {
   const v = Number.parseInt(age || '', 10);
   if (!Number.isFinite(v)) return 'Chưa rõ';
@@ -445,18 +458,19 @@ export default function DashboardPage() {
   const alerts = useMemo(() => {
     const items: { type: 'danger' | 'warning' | 'info'; icon: string; title: string; leads: { id: string; name: string; phone: string; pic: string }[] }[] = [];
 
-    // 1. Duplicate phone numbers
-    const phoneMap = new Map<string, Lead[]>();
+    // 1. Duplicate students by phone + student name
+    const studentPhoneMap = new Map<string, Lead[]>();
     for (const l of pipelineLeads) {
-      if (!l.phone) continue;
-      const p = l.phone.replace(/\D/g, '');
-      if (!p) continue;
-      phoneMap.set(p, [...(phoneMap.get(p) || []), l]);
+      const phone = duplicatePhoneKey(l.phone);
+      const student = duplicateStudentKey(l);
+      if (!phone || !student) continue;
+      const key = `${phone}::${student}`;
+      studentPhoneMap.set(key, [...(studentPhoneMap.get(key) || []), l]);
     }
-    const dupes = Array.from(phoneMap.values()).filter((g) => g.length > 1);
+    const dupes = Array.from(studentPhoneMap.values()).filter((g) => g.length > 1);
     if (dupes.length > 0) {
       const dupLeads = dupes.flatMap((g) => g.map((l) => ({ id: l.id, name: l.fullName, phone: l.phone, pic: l.assignedTo })));
-      items.push({ type: 'danger', icon: '📞', title: `${dupes.length} số điện thoại bị trùng (${dupLeads.length} lead)`, leads: dupLeads });
+      items.push({ type: 'danger', icon: '📞', title: `${dupes.length} bé + SĐT bị trùng (${dupLeads.length} lead)`, leads: dupLeads });
     }
 
     // 2. No PIC assigned
