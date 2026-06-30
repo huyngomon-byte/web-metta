@@ -1,26 +1,30 @@
 import {
   EmailAuthProvider,
+  onAuthStateChanged,
   reauthenticateWithCredential,
   signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
+  type User,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { adminEmails, auth, db, isFirebaseConfigured } from '@/lib/firebase';
 import type { AdminUser } from '@/types/user';
 
-const KEY = 'metta_internal_admin';
+const LEGACY_USER_KEY = 'metta_internal_admin';
 const SESSION_CACHE_KEYS = [
-  KEY,
+  LEGACY_USER_KEY,
   'metta_leads',
   'metta_lead_activities',
   'metta_appointments',
   'metta_sales_manual_tasks',
 ];
 
-function persistUser(user: AdminUser) {
-  localStorage.setItem(KEY, JSON.stringify(user));
+let activeAdminUser: AdminUser | null = null;
+
+function rememberUser(user: AdminUser | null) {
+  activeAdminUser = user;
   return user;
 }
 
@@ -69,7 +73,7 @@ async function loginWithAdminToken(email: string, password: string) {
     throw new Error(payload.error || 'Không tạo được phiên đăng nhập Firebase.');
   }
   const credential = await signInWithCustomToken(auth, payload.token);
-  return persistUser(await loadOrCreateUserProfile(
+  return rememberUser(await loadOrCreateUserProfile(
     credential.user.uid,
     credential.user.email || email,
     credential.user.displayName || undefined,
@@ -96,7 +100,7 @@ export async function login(email: string, password: string) {
       const credential = await signInWithEmailAndPassword(auth, emailNorm, password);
       const userEmail = (credential.user.email || '').toLowerCase();
       const fallbackRole: AdminUser['role'] = isAdminEmail(userEmail) ? 'admin' : 'sales';
-      return persistUser(await loadOrCreateUserProfile(
+      return rememberUser(await loadOrCreateUserProfile(
         credential.user.uid,
         userEmail,
         credential.user.displayName || undefined,
@@ -126,11 +130,92 @@ export async function changeCurrentPassword(currentPassword: string, newPassword
 }
 
 export function currentUser() {
-  const raw = localStorage.getItem(KEY);
-  return raw ? (JSON.parse(raw) as AdminUser) : null;
+  return activeAdminUser;
+}
+
+async function profileFromFirebaseUser(firebaseUser: User) {
+  const email = (firebaseUser.email || '').toLowerCase().trim();
+  const fallbackRole: AdminUser['role'] = isAdminEmail(email) ? 'admin' : 'sales';
+  return loadOrCreateUserProfile(
+    firebaseUser.uid,
+    email,
+    firebaseUser.displayName || undefined,
+    fallbackRole,
+  );
+}
+
+export function subscribeAuthProfile(
+  onChange: (user: AdminUser | null) => void,
+  onError?: (error: unknown) => void,
+) {
+  if (!isFirebaseConfigured || !auth) {
+    rememberUser(null);
+    onChange(null);
+    return () => {};
+  }
+
+  let disposed = false;
+  const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    if (!firebaseUser) {
+      rememberUser(null);
+      onChange(null);
+      return;
+    }
+
+    void profileFromFirebaseUser(firebaseUser)
+      .then((profile) => {
+        if (disposed) return;
+        rememberUser(profile);
+        onChange(profile);
+      })
+      .catch((error) => {
+        if (disposed) return;
+        rememberUser(null);
+        onError?.(error);
+        onChange(null);
+      });
+  }, (error) => {
+    rememberUser(null);
+    onError?.(error);
+    onChange(null);
+  });
+
+  return () => {
+    disposed = true;
+    unsubscribe();
+  };
+}
+
+function waitForFirebaseUser(timeoutMs: number) {
+  if (!isFirebaseConfigured || !auth) return Promise.resolve<User | null>(null);
+  const firebaseAuth = auth;
+  if (firebaseAuth.currentUser) return Promise.resolve(firebaseAuth.currentUser);
+
+  return new Promise<User | null>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let unsubscribe = () => {};
+    const finish = (user: User | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+      resolve(user);
+    };
+    unsubscribe = onAuthStateChanged(firebaseAuth, (user) => finish(user), () => finish(null));
+    timer = setTimeout(() => finish(firebaseAuth.currentUser), timeoutMs);
+  });
+}
+
+export async function authToken(timeoutMs = 8000) {
+  const firebaseUser = await waitForFirebaseUser(timeoutMs);
+  const token = await firebaseUser?.getIdToken().catch(() => '');
+  if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+  return token;
 }
 
 export async function logout() {
   SESSION_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
+  rememberUser(null);
   if (isFirebaseConfigured && auth) await signOut(auth).catch(() => {});
 }

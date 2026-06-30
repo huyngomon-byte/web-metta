@@ -9,8 +9,8 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
-import { currentUser } from '@/services/authService';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+import { authToken, currentUser } from '@/services/authService';
 
 export type TaskStatus = 'open' | 'done';
 export type TaskPriority = 'low' | 'normal' | 'high';
@@ -192,8 +192,7 @@ function writeLocalTasks(tasks: Partial<ManualTask>[], notify = true) {
 }
 
 async function salesTasksApi<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<T | null> {
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
-  if (!token) throw new Error('Missing auth token for sales task sync.');
+  const token = await authToken();
   const response = await fetch('/api/sales-tasks', {
     method,
     headers: {

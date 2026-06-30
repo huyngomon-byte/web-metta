@@ -8,9 +8,10 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { DEFAULT_DEAL_CURRENCY, PUBLIC_PROGRAMS, resolveCourseDealSizeForProgram } from '@/lib/constants';
 import { normalizeHomepageContentSection } from '@/lib/publicCmsTextRepair';
+import { authToken } from '@/services/authService';
 import { delay, persistCMS, store } from '@/services/store';
 import {
   pages as seedPages,
@@ -517,13 +518,12 @@ async function publishPublicSnapshotNow() {
     publishTimer = null;
   }
   lastPublishError = null;
-  const user = auth?.currentUser;
-  if (!user) {
+  const token = await authToken().catch(() => '');
+  if (!token) {
     lastPublishError = 'Chua dang nhap Firebase nen chua publish duoc public CMS snapshot.';
     return null;
   }
 
-  const token = await user.getIdToken();
   const response = await fetch('/api/app-config?id=publicCms', {
     method: 'PUT',
     headers: {

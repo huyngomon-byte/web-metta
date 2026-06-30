@@ -1,5 +1,4 @@
-import { auth } from '@/lib/firebase';
-import { currentUser } from '@/services/authService';
+import { authToken, currentUser } from '@/services/authService';
 
 let purgeAttempted = false;
 
@@ -9,7 +8,7 @@ export async function purgeDemoDataOnServerOnce() {
   if (purgeAttempted) return;
   purgeAttempted = true;
 
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
+  const token = await authToken().catch(() => '');
   if (!token) return;
 
   const response = await fetch('/api/demo-data-purge', {

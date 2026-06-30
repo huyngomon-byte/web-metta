@@ -1,5 +1,6 @@
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+import { authToken } from '@/services/authService';
 import { delay, store } from '@/services/store';
 import type { AdminUser } from '@/types/user';
 
@@ -26,10 +27,10 @@ export const userService = {
   },
 
   saveUser: async (user: Partial<AdminUser> & { password?: string }) => {
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await authToken();
     const response = await fetch('/api/admin-users', {
       method: user.id ? 'PATCH' : 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(user),
     });
     const payload = await response.json().catch(() => ({}));
@@ -39,10 +40,10 @@ export const userService = {
   },
 
   deleteUser: async (id: string) => {
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await authToken();
     const response = await fetch('/api/admin-users', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ id }),
     });
     const payload = await response.json().catch(() => ({}));

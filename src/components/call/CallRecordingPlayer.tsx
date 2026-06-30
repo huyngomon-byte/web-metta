@@ -2,8 +2,8 @@ import { ExternalLink, Loader2, Play, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { auth } from '@/lib/firebase';
 import { cn } from '@/lib/utils';
+import { authToken } from '@/services/authService';
 import { callCenterService } from '@/services/callCenterService';
 import type { CallLog } from '@/types/call';
 import type { AdminUser } from '@/types/user';
@@ -40,8 +40,7 @@ function useRecordingAudio(callId: string, enabled: boolean) {
     async function load() {
       setState({ loading: true, error: '', audioUrl: '' });
       try {
-        const token = await auth?.currentUser?.getIdToken().catch(() => '');
-        if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        const token = await authToken();
         const response = await fetch(callCenterService.recordingProxyUrlById(callId), {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,

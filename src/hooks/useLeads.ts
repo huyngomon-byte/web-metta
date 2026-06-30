@@ -131,9 +131,6 @@ export function useLeads({
     } catch (err) {
       console.warn('[useLeads] Cannot load leads:', err);
       setError(describeFriendlyDataError(err, 'dữ liệu lead'));
-      setLeads([]);
-      setNextCursor(null);
-      setHasMore(false);
     }
   }, [assignedTo, centerName, course, dateFrom, dateTo, loadNumberedPage, mode, pageSize, sinceDays, source, status]);
 
@@ -167,9 +164,6 @@ export function useLeads({
       currentPageRef.current = 1;
       totalPagesRef.current = 1;
       setPage(1);
-      setTotalPages(1);
-      setTotalLeads(0);
-      setStatusCounts({});
       void loadNumberedPage(1, true);
       if (!pollMs) return undefined;
       const timer = window.setInterval(() => void loadNumberedPage(currentPageRef.current, true), pollMs);

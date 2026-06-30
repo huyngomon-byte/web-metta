@@ -1,8 +1,4 @@
 import {
-  onAuthStateChanged,
-  type User as FirebaseUser,
-} from 'firebase/auth';
-import {
   collection,
   doc,
   getDoc,
@@ -13,8 +9,8 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
-import { currentUser } from '@/services/authService';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+import { authToken, currentUser } from '@/services/authService';
 import { leadService } from '@/services/leadService';
 import { delay, store } from '@/services/store';
 import type { AgentPresence, CallCenterSettings, CallLog, StartCallPayload } from '@/types/call';
@@ -176,23 +172,7 @@ function mapSettings(settings: Partial<CallCenterSettings>): CallCenterSettings 
 }
 
 async function currentFirebaseIdToken(timeoutMs = 4000) {
-  const authInstance = auth;
-  if (!authInstance) return '';
-  const current = authInstance.currentUser;
-  if (current) return current.getIdToken().catch(() => '');
-
-  const restored = await new Promise<FirebaseUser | null>((resolve) => {
-    const timeout = window.setTimeout(() => {
-      unsubscribe();
-      resolve(null);
-    }, timeoutMs);
-    const unsubscribe = onAuthStateChanged(authInstance, (nextUser) => {
-      window.clearTimeout(timeout);
-      unsubscribe();
-      resolve(nextUser);
-    });
-  });
-  return restored?.getIdToken().catch(() => '') || '';
+  return authToken(timeoutMs).catch(() => '');
 }
 
 async function writeFirestoreSettings(settings: CallCenterSettings) {

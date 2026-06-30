@@ -5,7 +5,8 @@ import {
   orderBy,
   query,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+import { authToken } from '@/services/authService';
 import { delay, store } from '@/services/store';
 import type { CapiEventLog, CapiRuntimeConfig } from '@/types/capi';
 
@@ -19,12 +20,12 @@ async function readEvents() {
 }
 
 async function authenticatedRequest(body?: Record<string, unknown>) {
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
+  const token = await authToken();
   const response = await fetch('/api/capi-send-event', {
     method: body ? 'POST' : 'GET',
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      Authorization: `Bearer ${token}`,
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });

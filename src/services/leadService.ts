@@ -14,14 +14,14 @@ import {
   type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 import type { PublicLeadTracking } from '@/lib/capiTracking';
 import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, leadStatuses, pendingReasonOptions, resolveCourseDealSizeForProgram } from '@/lib/constants';
 import { isReferralSource, normalizeStageHistory, updateStageHistory } from '@/lib/leadAnalytics';
 import { expectedRevenueAmount, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule } from '@/lib/leadFinance';
 import { canDeleteLead, canViewAllLeads, canViewLead, leadAssignmentExpired, leadAssignmentExpiresAtMs } from '@/lib/permissions';
 import { appointmentService } from '@/services/appointmentService';
-import { currentUser } from '@/services/authService';
+import { authToken, currentUser } from '@/services/authService';
 import { lmsSyncService } from '@/services/lmsSyncService';
 import { notificationService } from '@/services/notificationService';
 import { publicLeadService } from '@/services/publicLeadService';
@@ -442,7 +442,7 @@ function stripUndefined<T>(value: T): T {
 }
 
 async function authJsonHeaders() {
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
+  const token = await authToken().catch(() => '');
   return token ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } : null;
 }
 
@@ -753,7 +753,7 @@ function appendLeadPageFilterParams(params: URLSearchParams, options: LeadNumber
 
 async function fetchRemoteNumberedLeadPage(options: LeadNumberedPageOptions, pageSize: number, requestedPage: number): Promise<LeadNumberedPageResult> {
   const user = currentUser();
-  const token = await auth?.currentUser?.getIdToken();
+  const token = await authToken();
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
   const params = new URLSearchParams({
     page: String(requestedPage),
@@ -868,7 +868,7 @@ export const leadService = {
 
   getLeadDatabaseSummary: async (options: LeadDatabaseSummaryOptions = {}): Promise<LeadDatabaseSummary> => {
     if (!USE_FIREBASE) return delay(localLeadDatabaseSummary(options));
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await authToken();
     if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     const params = new URLSearchParams({
       id: 'leadDatabaseSummary',
@@ -902,7 +902,7 @@ export const leadService = {
   },
 
   importLeads: async (rows: LeadImportInputRow[]): Promise<LeadImportResult> => {
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await authToken();
     if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại trước khi import.');
     const response = await fetch('/api/app-config?id=leadImport', {
       method: 'POST',
@@ -1027,7 +1027,7 @@ export const leadService = {
       });
     }
 
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await authToken();
     if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     const params = new URLSearchParams({
       id: 'leadAssignmentPage',

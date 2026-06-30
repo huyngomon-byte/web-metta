@@ -523,6 +523,7 @@ export default function LeadsPage() {
   }, [filters.priorityLevel, filters.search, sourceConfigs]);
 
   const filtered = useMemo(() => leads.filter(matchesClientFilters), [leads, matchesClientFilters]);
+  const initialLeadsLoading = loadingPage && leads.length === 0 && totalLeads === 0;
 
   const exportFilteredLeads = useCallback(async () => {
     if (exporting) return;
@@ -1284,22 +1285,15 @@ export default function LeadsPage() {
         />
       )}
 
-      <LeadPagination
-        page={page}
-        totalPages={totalPages}
-        totalLeads={totalLeads}
-        pageSize={LEADS_PAGE_SIZE}
-        loading={loadingPage}
-        onPageChange={goToPage}
-      />
-
-      {view === 'table' ? (
-        <LeadsTable leads={filtered} canAssign={canAssign} onEdit={openLeadDetail} onDetail={openLeadDetail} onDelete={removeLead} onCall={callLead} callLogs={callLogs} sourceConfigs={sourceConfigs} courseDealSizes={courseDealSizes} />
+      {initialLeadsLoading ? (
+        <Card>
+          <CardContent className="flex min-h-56 flex-col items-center justify-center gap-3 text-center">
+            <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#F45A0A]" />
+            <p className="text-sm font-semibold text-slate-600">Đang tải dữ liệu leads...</p>
+          </CardContent>
+        </Card>
       ) : (
-        <Kanban leads={filtered} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={openLeadDetail} onCall={callLead} callLogs={callLogs} />
-      )}
-
-      <div className={view === 'kanban' ? 'mb-20' : undefined}>
+        <>
         <LeadPagination
           page={page}
           totalPages={totalPages}
@@ -1308,7 +1302,25 @@ export default function LeadsPage() {
           loading={loadingPage}
           onPageChange={goToPage}
         />
-      </div>
+
+        {view === 'table' ? (
+          <LeadsTable leads={filtered} canAssign={canAssign} onEdit={openLeadDetail} onDetail={openLeadDetail} onDelete={removeLead} onCall={callLead} callLogs={callLogs} sourceConfigs={sourceConfigs} courseDealSizes={courseDealSizes} />
+        ) : (
+          <Kanban leads={filtered} salesOptions={salesOptions} canAssign={canAssign} refresh={refresh} sourceConfigs={sourceConfigs} sourceOptions={sourceOptions} centerOptions={centerOptions} courseOptions={courseOptions} courseDealSizes={courseDealSizes} focusLeadId={focusLeadId} onOpenDetail={openLeadDetail} onCall={callLead} callLogs={callLogs} />
+        )}
+
+        <div className={view === 'kanban' ? 'mb-20' : undefined}>
+        <LeadPagination
+          page={page}
+          totalPages={totalPages}
+          totalLeads={totalLeads}
+          pageSize={LEADS_PAGE_SIZE}
+          loading={loadingPage}
+          onPageChange={goToPage}
+        />
+        </div>
+        </>
+      )}
 
       {detailLead && (
         <LeadDetailModal

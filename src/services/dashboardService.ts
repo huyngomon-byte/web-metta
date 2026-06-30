@@ -1,4 +1,4 @@
-import { auth } from '@/lib/firebase';
+import { authToken } from '@/services/authService';
 import type { Lead } from '@/types/crm';
 
 export type DashboardSummaryFilters = {
@@ -15,7 +15,7 @@ export type DashboardSummary = {
 };
 
 async function authHeaders() {
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
+  const token = await authToken();
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
   return { Authorization: `Bearer ${token}` };
 }

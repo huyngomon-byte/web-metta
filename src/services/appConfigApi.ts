@@ -1,9 +1,7 @@
-import { auth } from '@/lib/firebase';
+import { authToken } from '@/services/authService';
 
 async function authHeaders() {
-  const token = await auth?.currentUser?.getIdToken();
-  if (!token) throw new Error('Missing auth token');
-  return { Authorization: `Bearer ${token}` };
+  return { Authorization: `Bearer ${await authToken()}` };
 }
 
 export async function readAppConfig<T>(id: string, field: string) {

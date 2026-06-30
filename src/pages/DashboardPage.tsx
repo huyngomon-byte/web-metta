@@ -230,7 +230,6 @@ export default function DashboardPage() {
       setLeads(summary.leads);
     } catch (error) {
       console.warn('[Dashboard] Cannot load lead summary:', error);
-      setLeads([]);
       setLeadsError(describeFriendlyDataError(error, 'dữ liệu dashboard lead'));
     } finally {
       setLeadsLoading(false);

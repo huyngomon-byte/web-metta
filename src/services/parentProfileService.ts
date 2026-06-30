@@ -7,7 +7,8 @@ import {
   query,
   setDoc,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+import { authToken } from '@/services/authService';
 import type { Lead } from '@/types/crm';
 
 export interface ParentProfile {
@@ -189,8 +190,7 @@ async function parentProfilesApi<T>(
   body?: unknown,
   params?: URLSearchParams,
 ): Promise<T | null> {
-  const token = await auth?.currentUser?.getIdToken().catch(() => '');
-  if (!token) throw new Error('Missing auth token for parent profile sync.');
+  const token = await authToken();
   const queryString = params?.toString();
   const response = await fetch(`/api/parent-profiles${queryString ? `?${queryString}` : ''}`, {
     method,
