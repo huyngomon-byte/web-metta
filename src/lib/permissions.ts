@@ -54,14 +54,14 @@ export function canViewLead(user: AdminUser | null | undefined, lead: Partial<Le
   if (!user?.active) return false;
   if (canViewAllLeads(user)) return true;
   if (user.role !== 'sales') return false;
-  return lead.assignedTo === user.id && !leadAssignmentExpired(lead);
+  return lead.assignedTo === user.id && lead.assignedStatus !== 'returned';
 }
 
 export function canUpdateLead(user: AdminUser | null | undefined, lead: Partial<Lead>) {
   if (!user?.active) return false;
   if (canViewAllLeads(user)) return true;
   if (user.role !== 'sales') return false;
-  return lead.assignedTo === user.id && !leadAssignmentExpired(lead);
+  return lead.assignedTo === user.id && lead.assignedStatus !== 'returned';
 }
 
 export function canManageCms(user?: AdminUser | null) {

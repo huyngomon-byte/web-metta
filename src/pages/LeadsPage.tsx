@@ -120,8 +120,14 @@ function dateOnlyOffset(days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+function dateOnlyMonthOffset(months: number) {
+  const date = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
+
 function defaultLeadFilters() {
-  return { search: '', status: '', source: '', centerName: '', priorityLevel: '', course: '', assignedTo: '', dateFrom: dateOnlyOffset(-29), dateTo: dateOnlyOffset(0) };
+  return { search: '', status: '', source: '', centerName: '', priorityLevel: '', course: '', assignedTo: '', dateFrom: dateOnlyMonthOffset(-3), dateTo: dateOnlyOffset(0) };
 }
 
 const statusTone: Record<number, Parameters<typeof Badge>[0]['tone']> = {
