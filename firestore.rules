@@ -77,27 +77,9 @@ service cloud.firestore {
       return id == "sourceEngineState" && canManageMarketing();
     }
 
-    function assignmentExpiresAtMs(data) {
-      return data.keys().hasAny(["assignedExpiresAtMs"]) && data.assignedExpiresAtMs != 0
-        ? data.assignedExpiresAtMs
-        : data.keys().hasAny(["assignedAtMs"]) && data.assignedAtMs != 0
-          ? data.assignedAtMs + 86400000
-          : 0;
-    }
-
-    function assignmentReadable(data) {
-      return !data.keys().hasAny(["assignedStatus"])
-        || data.assignedStatus != "returned";
-    }
-
     function salesCanReadLead(data) {
       return isSales()
         && data.assignedTo == request.auth.uid;
-    }
-
-    function salesCanWorkLead(data) {
-      return salesCanReadLead(data)
-        && assignmentReadable(data);
     }
 
     function salesCanCreateLead() {
@@ -124,13 +106,12 @@ service cloud.firestore {
         ])
         && (
           !changed.hasAny(["assignedStatus"])
-          || ((!resource.data.keys().hasAny(["assignedStatus"]) || resource.data.assignedStatus != "returned")
-            && request.resource.data.assignedStatus == "accepted")
+          || request.resource.data.assignedStatus == "accepted"
         );
     }
 
     function salesCanUpdateLead() {
-      return salesCanWorkLead(resource.data)
+      return salesCanReadLead(resource.data)
         && salesProtectedAssignmentFieldsUnchanged();
     }
 

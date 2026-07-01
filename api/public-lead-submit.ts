@@ -25,7 +25,6 @@ const METTA_SUMMER_DEAL_SIZE = 1999000;
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX = 6;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const SOURCE_PRIORITY: Record<string, number> = {
   'Meta Lead Form': 5,
   Referral: 5,
@@ -265,13 +264,8 @@ async function priorityForSource(db: ReturnType<typeof adminDb>, source: string)
   return SOURCE_PRIORITY[source] || 1;
 }
 
-function assignmentStillActive(lead: LeadDoc | null, nowMs: number) {
-  if (!lead?.assignedTo) return false;
-  if (lead.assignedStatus === 'returned') return false;
-  if (lead.assignedStatus === 'accepted') return true;
-  const assignedAtMs = Number(lead.assignedAtMs || 0);
-  const expiresAt = Number(lead.assignedExpiresAtMs || 0) || (assignedAtMs ? assignedAtMs + DAY_MS : 0);
-  return !expiresAt || expiresAt > nowMs;
+function assignmentStillActive(lead: LeadDoc | null) {
+  return Boolean(lead?.assignedTo);
 }
 
 function nextStageHistory(existing: LeadDoc | null, status: string, now: string) {
@@ -329,7 +323,7 @@ async function handlePublicLeadSubmit(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Referral source requires a valid referralPhone' });
   }
   const existingLead = await findLeadByDedupe(db, phone, studentName) as LeadDoc | null;
-  const existingAssignmentActive = assignmentStillActive(existingLead, nowMs);
+  const existingAssignmentActive = assignmentStillActive(existingLead);
   const requestedStatus = typeof lead.status === 'string' ? lead.status.trim() : '';
   const status = LEAD_STATUSES.includes(requestedStatus) ? requestedStatus : existingLead?.status || 'Lead mới';
   const isWonLead = status === WON_LEAD_STATUS;

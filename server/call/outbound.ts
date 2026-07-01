@@ -35,7 +35,6 @@ type CallSettings = {
   }>;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_STRINGEE_FROM_NUMBER = '842488921797';
 
 function stripUndefined<T>(value: T): T {
@@ -139,11 +138,8 @@ function stringeeCallIdFromPayload(payload: unknown): string {
   return '';
 }
 
-function assignmentExpired(lead: Record<string, any>, nowMs = Date.now()) {
-  if (!lead.assignedTo || lead.assignedStatus === 'returned') return true;
-  if (lead.assignedStatus === 'accepted') return false;
-  const assignedAtMs = Number(lead.assignedAtMs || 0);
-  return Boolean(assignedAtMs) && nowMs - assignedAtMs >= DAY_MS;
+function leadUnavailableForSales(lead: Record<string, any>) {
+  return !lead.assignedTo;
 }
 
 async function leadForCall(db: ReturnType<typeof adminDb>, leadId: string) {
@@ -174,8 +170,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const lead = await leadForCall(db, String(req.body?.leadId || '').trim()).catch((error) => error);
   if (lead instanceof ApiError) return res.status(lead.status).json({ error: lead.message });
   if (lead instanceof Error) return res.status(500).json({ error: lead.message });
-  if (user.role === 'sales' && (lead.assignedTo !== user.id || assignmentExpired(lead))) {
-    return res.status(403).json({ error: 'Sales can only call active leads assigned to them' });
+  if (user.role === 'sales' && (lead.assignedTo !== user.id || leadUnavailableForSales(lead))) {
+    return res.status(403).json({ error: 'Sales can only call leads assigned to them' });
   }
 
   const customerNumber = normalizePhone(String(lead.phone || req.body?.phone || req.body?.customerNumber || ''));
