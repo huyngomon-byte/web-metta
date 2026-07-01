@@ -86,8 +86,8 @@ service cloud.firestore {
     }
 
     function assignmentReadable(data) {
-      return data.assignedStatus == "accepted"
-        || (data.assignedStatus == "active" && assignmentExpiresAtMs(data) > request.time.toMillis());
+      return !data.keys().hasAny(["assignedStatus"])
+        || data.assignedStatus != "returned";
     }
 
     function salesCanReadLead(data) {
@@ -124,7 +124,8 @@ service cloud.firestore {
         ])
         && (
           !changed.hasAny(["assignedStatus"])
-          || (resource.data.assignedStatus == "active" && request.resource.data.assignedStatus == "accepted")
+          || ((!resource.data.keys().hasAny(["assignedStatus"]) || resource.data.assignedStatus != "returned")
+            && request.resource.data.assignedStatus == "accepted")
         );
     }
 

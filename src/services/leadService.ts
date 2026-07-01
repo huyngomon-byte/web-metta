@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   deleteDoc,
   doc,
   getDoc,
@@ -10,6 +11,7 @@ import {
   query,
   setDoc,
   startAfter,
+  updateDoc,
   where,
   type QueryDocumentSnapshot,
   type Unsubscribe,
@@ -441,6 +443,14 @@ function stripUndefined<T>(value: T): T {
   return value;
 }
 
+function firestoreUpdatePayload(patch: Partial<Lead>) {
+  return Object.fromEntries(
+    Object.entries(patch)
+      .filter(([key]) => key !== 'id')
+      .map(([key, value]) => [key, value === undefined ? deleteField() : stripUndefined(value)]),
+  );
+}
+
 async function authJsonHeaders() {
   const token = await authToken().catch(() => '');
   return token ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } : null;
@@ -584,6 +594,13 @@ function loadActivities() {
 async function writeFirestoreLead(lead: Lead) {
   if (!USE_FIREBASE) return;
   await setDoc(doc(db!, COL_LEADS, lead.id), stripUndefined(lead));
+}
+
+async function updateFirestoreLead(id: string, patch: Partial<Lead>) {
+  if (!USE_FIREBASE) return;
+  const payload = firestoreUpdatePayload(patch);
+  if (!Object.keys(payload).length) return;
+  await updateDoc(doc(db!, COL_LEADS, id), payload);
 }
 
 async function writeFirestoreActivity(activity: LeadActivity) {
@@ -1259,6 +1276,7 @@ export const leadService = {
     const activityQueue: Partial<LeadActivity>[] = [];
     let shouldSyncLms = false;
     let capiStatusChange: LeadStatusCapiChange | null = null;
+    let salesFirestorePatch: Partial<Lead> | null = null;
 
     if (lead.id) {
       const prev = store.leads.find((item) => item.id === lead.id);
@@ -1365,6 +1383,7 @@ export const leadService = {
         delete patch.assignedAt;
         delete patch.assignedAtMs;
         delete patch.assignedExpiresAtMs;
+        salesFirestorePatch = patch;
       }
       store.leads = store.leads.map((item) => (item.id === lead.id ? normalizeLead({ ...item, ...patch } as Lead) : item));
     } else {
@@ -1444,7 +1463,11 @@ export const leadService = {
       });
     }
     const saved = store.leads.find((item) => item.id === lead.id) || store.leads[0];
-    await writeFirestoreLead(saved);
+    if (lead.id && salesFirestorePatch) {
+      await updateFirestoreLead(lead.id, salesFirestorePatch);
+    } else {
+      await writeFirestoreLead(saved);
+    }
     if (capiStatusChange) await sendLeadStatusCapiEvent(capiStatusChange);
     persistLeads();
     if (assignmentNotification) {

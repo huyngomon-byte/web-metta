@@ -2712,6 +2712,8 @@ function LeadKanbanCard({
   callLogs?: CallLog[];
 }) {
   const [draft, setDraft] = useState(lead);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const cardRef = useRef<HTMLDivElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
   // Khởi tạo từ knownApptType (đã fetch ở Kanban) → không bị flash giữa Tư vấn ↔ Test
@@ -2767,6 +2769,27 @@ function LeadKanbanCard({
     input.showPicker?.();
   }
 
+  function saveErrorMessage(error: unknown) {
+    const message = error instanceof Error ? error.message : '';
+    if (/permission|insufficient|denied/i.test(message)) {
+      return 'Không lưu được lead. Lead có thể đã bị trả về, mất PIC hoặc không còn thuộc quyền sales này. Vui lòng tải lại trang hoặc báo quản lý phân lại lead.';
+    }
+    return message || 'Không lưu được lead. Vui lòng thử lại.';
+  }
+
+  async function persistPatch(patch: Partial<Lead>) {
+    setSaveError('');
+    setSavingDraft(true);
+    try {
+      await Promise.resolve(onSave(lead, patch));
+    } catch (error) {
+      setDraft(lead);
+      setSaveError(saveErrorMessage(error));
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
   function commit(patch: Partial<Lead>) {
     const nextStatus = patch.status || lead.status;
     const nextSource = patch.source || lead.source;
@@ -2779,12 +2802,12 @@ function LeadKanbanCard({
       patch = { ...patch, referralPhone: referralPhone.trim() };
     }
     if (nextStatus === DEAL_QUOTED_STATUS && !String(patch.pendingReason || lead.pendingReason || '').trim()) {
-      void onSave(lead, patch);
+      void persistPatch(patch);
       return;
     }
     if (nextStatus === LOST_LEAD_STATUS && !String(patch.lostReason || lead.lostReason || '').trim()) {
       setDraft(lead);
-      void onSave(lead, patch);
+      void persistPatch(patch);
       return;
     }
     const confirmedPatch = buildLostReasonPatch(lead, patch);
@@ -2793,12 +2816,12 @@ function LeadKanbanCard({
       return;
     }
     setDraft({ ...draft, ...confirmedPatch });
-    void onSave(lead, confirmedPatch);
+    void persistPatch(confirmedPatch);
   }
 
   function commitText(key: keyof Lead) {
     const value = draft[key] as string;
-    if (value !== (lead[key] as string)) commit({ [key]: value } as Partial<Lead>);
+    if (value !== (lead[key] as string)) void commit({ [key]: value } as Partial<Lead>);
   }
 
   function financePatch(next: Partial<Lead>) {
@@ -2937,6 +2960,11 @@ function LeadKanbanCard({
       </button>
       {expanded && (
         <div className="flex flex-col gap-2 border-t border-slate-100 p-3">
+          {saveError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-2 py-2 text-xs font-semibold text-red-700">
+              {saveError}
+            </div>
+          )}
           {latestCall && (
             <div className="rounded-lg border border-blue-100 bg-blue-50 px-2 py-2">
               <div className="mb-1 flex items-center justify-between text-[11px] font-extrabold text-blue-800">
@@ -2965,7 +2993,7 @@ function LeadKanbanCard({
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">
                 Deal: {formatCurrency(draft.dealSize || financeDefaultsForLead(draft, courseDealSizes).dealSize, draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
               </div>
-              <Select value={String(draft.discountPercent || financeDefaultsForLead(draft, courseDealSizes).discountPercent)} onChange={(event) => commit(financePatch({ discountPercent: Number(event.target.value) }))}>
+              <Select value={String(draft.discountPercent || financeDefaultsForLead(draft, courseDealSizes).discountPercent)} disabled={savingDraft} onChange={(event) => commit(financePatch({ discountPercent: Number(event.target.value) }))}>
                 {discountPercentOptions.map((percent) => <option key={percent} value={percent}>Discount {percent}%</option>)}
               </Select>
               <div className="col-span-2 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">
@@ -2990,7 +3018,7 @@ function LeadKanbanCard({
           )}
           <Select
             value={draft.assignedTo || ''}
-            disabled={!canAssign}
+            disabled={!canAssign || savingDraft}
             onChange={(event) => {
               const sales = salesOptions.find((item) => item.id === event.target.value);
               commit({ assignedTo: sales?.id || '', assignedToName: sales?.fullName || '' });
@@ -2999,18 +3027,18 @@ function LeadKanbanCard({
             <option value="">PIC --</option>
             {salesOptions.map((sales) => <option key={sales.id} value={sales.id}>{sales.fullName}</option>)}
           </Select>
-          <Select value={draft.centerName || ''} onChange={(event) => commit({ centerName: event.target.value })}>
+          <Select value={draft.centerName || ''} disabled={savingDraft} onChange={(event) => commit({ centerName: event.target.value })}>
             <option value="">Trung tâm --</option>
             {centerOptions.map((center) => <option key={center} value={center}>{center}</option>)}
           </Select>
           <div className="grid grid-cols-2 gap-2">
-            <Select value={draft.source || sourceOptions[0] || leadSources[0]} onChange={(event) => {
+            <Select value={draft.source || sourceOptions[0] || leadSources[0]} disabled={savingDraft} onChange={(event) => {
               const source = event.target.value as Lead['source'];
               commit({ source, priorityLevel: sourcePriority(sourceConfigs, source, draft.priorityLevel) });
             }}>
               {sourceOptions.map((source) => <option key={source} value={source}>{sourceLabel(source)}</option>)}
             </Select>
-            <Select value={draft.status} onChange={(event) => commit(financePatch({ status: event.target.value as Lead['status'] }))}>
+            <Select value={draft.status} disabled={savingDraft} onChange={(event) => commit(financePatch({ status: event.target.value as Lead['status'] }))}>
               {leadStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
             </Select>
           </div>
