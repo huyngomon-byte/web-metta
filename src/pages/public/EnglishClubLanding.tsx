@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   CalendarCheck,
@@ -38,6 +39,12 @@ import { pages as seedPages, sections as seedSections } from '@/data/seed';
 import type { PageSection } from '@/types/cms';
 
 const GCC_PAGE_SLUG = 'clb-tieng-anh';
+
+const heroStatCardClass = 'flex min-h-[112px] min-w-0 flex-col rounded-2xl border border-white/65 bg-white/5 px-4 py-3.5 shadow-sm backdrop-blur';
+const heroStatLabelClass = 'mb-2 flex min-w-0 items-center gap-1.5 text-[#16A9D8]';
+const heroStatLabelTextClass = 'truncate text-[10px] font-bold uppercase tracking-wider text-white/60';
+const heroStatValueClass = 'min-w-0 break-words text-[13.5px] font-extrabold leading-snug text-white sm:text-sm';
+const HERO_STAT_LABELS = ['Lịch học', 'Giáo viên', 'Kết quả'];
 const GCC_PAGE_FALLBACK_ID = 'page-global-citizen-club';
 const GCC_SECTION_TYPES = [
   'GCC Hero', 'GCC Hooks', 'GCC Problems', 'GCC Why Club', 'GCC Quick Info', 'GCC Ages', 'GCC Activities', 'GCC Form',
@@ -643,21 +650,52 @@ export default function EnglishClubLanding() {
             <div className="absolute inset-0 md:hidden" style={{ background: 'linear-gradient(180deg, rgba(8,45,82,0.88) 0%, rgba(8,45,82,0.78) 60%, rgba(8,45,82,0.6) 100%)' }} />
           </div>
 
-          <div className="relative z-10 mx-auto flex max-w-[1180px] flex-col justify-center px-5 py-14 sm:px-6 lg:px-4 lg:py-20" style={{ minHeight: 'clamp(490px, 38vw, 700px)' }}>
-            <div className="max-w-[600px]">
+          <div className="relative z-10 mx-auto flex max-w-[1180px] flex-col px-5 pt-12 pb-14 sm:px-6 lg:px-4 lg:pt-14">
+            <a
+              href="/#programs"
+              className="mb-6 inline-flex w-fit items-center gap-2 text-sm font-bold text-white/70 transition-colors hover:text-white"
+            >
+              <ArrowLeft size={18} /> Quay lại chương trình học
+            </a>
+
+            <div
+              className="w-full max-w-[600px] p-8 sm:p-9 lg:p-10"
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.18)',
+                borderRadius: '24px',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+              }}
+            >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cta-orange/30 bg-cta-orange/15 px-3.5 py-2">
                 <Sparkles size={15} className="text-cta-orange" />
                 <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-cta-orange">{content.heroKicker}</span>
               </div>
-              <h1 className="font-montserrat font-extrabold leading-[1.08] text-white" style={{ fontSize: 'clamp(34px, 4vw, 54px)' }}>
+              <h1 className="font-montserrat font-extrabold leading-[1.08] text-white" style={{ fontSize: 'clamp(34px, 4vw, 52px)' }}>
                 {content.heroTitle}
               </h1>
               <p className="mt-3 font-montserrat text-[18px] font-extrabold text-cta-orange sm:text-[22px]">
                 {content.heroSubtitle}
               </p>
-              <p className="mt-4 max-w-[480px] text-[15px] font-semibold leading-[1.8] text-white/80">
+              <p className="mt-4 text-[15px] font-semibold leading-[1.8] text-white/80">
                 {content.heroDesc}
               </p>
+
+              <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {content.heroBadges.map((label, index) => {
+                  const Icon = [Clock, GraduationCap, PartyPopper][index] || Star;
+                  return (
+                    <div key={label} className={heroStatCardClass}>
+                      <div className={heroStatLabelClass}>
+                        <Icon size={15} className="shrink-0" />
+                        <span className={heroStatLabelTextClass}>{HERO_STAT_LABELS[index] || 'Thông tin'}</span>
+                      </div>
+                      <p className={heroStatValueClass}>{label}</p>
+                    </div>
+                  );
+                })}
+              </div>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <button
@@ -674,18 +712,6 @@ export default function EnglishClubLanding() {
                 >
                   {content.heroCtaSecondary}
                 </button>
-              </div>
-
-              <div className="mt-7 flex flex-wrap gap-2.5">
-                {content.heroBadges.map((label, index) => {
-                  const Icon = [Clock, GraduationCap, PartyPopper][index] || Star;
-                  return (
-                    <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 shadow-sm">
-                      <Icon size={15} className="text-cta-orange" />
-                      <span className="text-[12px] font-extrabold text-navy-deep">{label}</span>
-                    </span>
-                  );
-                })}
               </div>
             </div>
           </div>

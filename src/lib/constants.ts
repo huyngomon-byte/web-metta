@@ -258,6 +258,39 @@ export const PUBLIC_PROGRAMS = [
       { name: 'Emotional', label: 'Cảm xúc', description: 'Tự tin thể hiện bản thân và cảm nhận niềm vui học tập trong mùa hè.', color: '#16A34A' },
     ],
   },
+  {
+    slug: 'global-citizen-club',
+    programTemplate: 'course',
+    courseName: 'CLB tiếng Anh · English Project Club',
+    title: 'Global Citizen Club',
+    eyebrow: 'English Project Club',
+    ageRange: 'Lớp 1-7',
+    duration: '8 buổi học · 1.5 giờ/buổi · lớp 10-15 học sinh',
+    dealSize: DEFAULT_COURSE_DEAL_SIZE,
+    dealCurrency: DEFAULT_DEAL_CURRENCY,
+    image: '/brand/hero-classroom.png',
+    summary: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
+    description:
+      'Global Citizen Club là CLB tiếng Anh trải nghiệm dành cho học sinh tiểu học và THCS, học tiếng Anh qua dự án, kể chuyện, thuyết trình và tranh biện cùng 100% giáo viên nước ngoài.',
+    highlights: [
+      'Học qua trải nghiệm thực tế, không học thuộc lòng',
+      '100% giáo viên nước ngoài đồng hành cùng con',
+      'Showcase cuối khóa để con tự tin thể hiện bản thân',
+      'Hoạt động tại lớp và tại nhà giúp con luyện tập mỗi ngày',
+    ],
+    methodology: ['Học qua dự án', 'Kể chuyện', 'Thuyết trình', 'Tranh biện', 'Trải nghiệm văn hóa'],
+    outcomes: [
+      'Tự tin giao tiếp tiếng Anh trong tình huống thực tế',
+      'Biết kể chuyện, thuyết trình và trình bày ý tưởng rõ ràng',
+      'Phát triển kỹ năng thế kỷ 21: sáng tạo, hợp tác, phản biện',
+      'Kết nối đa văn hóa, mở rộng góc nhìn toàn cầu',
+    ],
+    roadmap: [
+      'Kid (Lớp 1-2): làm quen tiếng Anh vui nhộn qua trò chơi và câu chuyện',
+      'Junior (Lớp 3-5): rèn kể chuyện và thuyết trình tự tin',
+      'Senior (Lớp 6-7): tranh biện, nghiên cứu và TED Talks',
+    ],
+  },
 ] as const;
 
 type ProgramDealSource = {

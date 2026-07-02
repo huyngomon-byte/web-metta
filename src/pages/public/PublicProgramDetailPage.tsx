@@ -67,6 +67,10 @@ export default function PublicProgramDetailPage() {
 
   if (!program) return <Navigate to="/" replace />;
 
+  if (program.slug === 'global-citizen-club') {
+    return <Navigate to="/p/clb-tieng-anh" replace />;
+  }
+
   if (programTemplateOf(program) === 'skills') {
     return <SummerProgramPage program={program} onCtaClick={scrollToLeadForm} />;
   }
