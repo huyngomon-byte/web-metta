@@ -1940,14 +1940,14 @@ function GccProblemsSectionEditor({ section, onChange }: { section: PageSection;
   );
 }
 
-type GccWhyClubColumn = { title: string; points: string[]; theme: string };
+type GccWhyClubColumn = { title: string; points: string[] };
 type GccWhyClubExtra = { columns: GccWhyClubColumn[] };
 const DEFAULT_GCC_WHY_CLUB_EXTRA: GccWhyClubExtra = {
   columns: [
-    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'], theme: 'cyan' },
-    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'], theme: 'orange' },
-    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'], theme: 'mint' },
-    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'], theme: 'yellow' },
+    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
+    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
+    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
+    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
   ],
 };
 function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
@@ -1959,6 +1959,7 @@ function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; 
   return (
     <>
       <FieldCol span2><Label>Tiêu đề section *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <p className="text-[11px] text-slate-400">Màu 4 cột giữ cố định theo thiết kế (xanh dương, hồng, xanh lá, cam nhạt), không đổi trong CMS.</p>
       <div className="grid gap-3 md:grid-cols-2">
         {columns.map((col, i) => (
           <div key={i} className="rounded-xl border border-slate-200 p-3">
@@ -1972,7 +1973,6 @@ function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; 
                 className="h-20 text-sm"
               />
             </div>
-            <div className="mt-2"><GccThemeSelect value={col.theme} onChange={(theme) => updateCol(i, { theme })} label="Màu badge cột" /></div>
           </div>
         ))}
       </div>

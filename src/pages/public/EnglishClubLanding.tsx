@@ -99,7 +99,8 @@ function asIcon(name: string | undefined, fallback: LucideIcon = Star): LucideIc
 
 type EnglishClubHookItem = { title: string; cta: string; icon: string; theme: string };
 type EnglishClubProblemItem = { text: string; icon: string; theme: string };
-type EnglishClubWhyClubColumn = { title: string; points: string[]; theme: string };
+type EnglishClubWhyClubColumn = { title: string; points: string[] };
+const WHY_CLUB_COLORS = ['#5B9BD5', '#F4878E', '#5FB37B', '#F0A400'] as const;
 type EnglishClubQuickInfoItem = { text: string; icon: string; theme: string };
 type EnglishClubAgeCard = { level: string; grade: string; blurb: string; tracks: string[]; icon: string; theme: string };
 
@@ -162,10 +163,10 @@ const DEFAULT_ENGLISH_CLUB_CONTENT: EnglishClubContent = {
   ],
   whyClubSectionTitle: 'Tại sao nên chọn Global Citizen Club?',
   whyClub: [
-    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'], theme: 'cyan' },
-    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'], theme: 'orange' },
-    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'], theme: 'mint' },
-    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'], theme: 'yellow' },
+    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
+    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
+    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
+    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
   ],
   quickInfo: [
     { text: '8 buổi học', icon: 'Clock', theme: 'orange' },
@@ -590,7 +591,7 @@ export default function EnglishClubLanding() {
 
   const hooks = content.hooks.map((item) => ({ ...item, Icon: asIcon(item.icon, ClipboardCheck), theme: asTheme(item.theme) }));
   const problems = content.problems.map((item) => ({ ...item, Icon: asIcon(item.icon, MessageCircle), theme: asTheme(item.theme) }));
-  const whyClub = content.whyClub.map((col) => ({ ...col, color: VIVID[asTheme(col.theme)] }));
+  const whyClub = content.whyClub.map((col, index) => ({ ...col, color: WHY_CLUB_COLORS[index % WHY_CLUB_COLORS.length] }));
   const quickInfo = content.quickInfo.map((item) => ({ ...item, Icon: asIcon(item.icon, Clock), theme: asTheme(item.theme) }));
   const ageRows = content.ageCards.map((card) => ({ ...card, Icon: asIcon(card.icon, Sprout), theme: asTheme(card.theme) }));
 
