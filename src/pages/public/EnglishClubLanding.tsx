@@ -671,7 +671,7 @@ export default function EnglishClubLanding() {
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  onClick={() => scrollTo('english-club-form', OFFERS.test)}
+                  onClick={() => scrollTo('lead-form', OFFERS.test)}
                   className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl bg-cta-orange px-7 text-[14px] font-bold uppercase tracking-wide text-white shadow-lg shadow-cta-orange/25 transition hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
                 >
                   {content.heroCtaPrimary} <ArrowRight size={18} />
@@ -720,7 +720,7 @@ export default function EnglishClubLanding() {
                     <h3 className="font-montserrat text-[18px] font-extrabold leading-snug text-navy-deep sm:text-[19px]">{hook.title}</h3>
                     <button
                       type="button"
-                      onClick={() => scrollTo('english-club-form', index === 0 ? OFFERS.test : OFFERS.trial)}
+                      onClick={() => scrollTo('lead-form', index === 0 ? OFFERS.test : OFFERS.trial)}
                       className="inline-flex h-11 w-fit items-center justify-center gap-2 rounded-full bg-navy-deep px-5 text-[13px] font-extrabold text-white transition hover:bg-cta-orange"
                     >
                       {hook.cta}
@@ -839,7 +839,7 @@ export default function EnglishClubLanding() {
         </section>
 
         {/* 9. FORM ĐĂNG KÝ */}
-        <section id="english-club-form" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:py-18" style={{ background: 'linear-gradient(180deg, #002F5F 0%, #001B3D 100%)' }}>
+        <section id="lead-form" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:py-18" style={{ background: 'linear-gradient(180deg, #002F5F 0%, #001B3D 100%)' }}>
           <div className="mx-auto max-w-[1180px]">
             <div className="grid overflow-hidden rounded-3xl shadow-2xl lg:grid-cols-[0.9fr_1.1fr]">
               <div className="relative overflow-hidden p-8 sm:p-10" style={{ background: 'linear-gradient(135deg, #002F5F 0%, #001B3D 100%)' }}>
