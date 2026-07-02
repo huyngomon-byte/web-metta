@@ -6,7 +6,7 @@ export const DEFAULT_DISCOUNT_PERCENT = discountPercentOptions[0];
 export type CourseDealSizeRule = {
   courseName: string;
   dealSize?: number;
-  aliases?: string[];
+  aliases?: readonly string[];
 };
 
 export type FinanceDefaultOptions = {
@@ -23,6 +23,10 @@ const courseAliases: Record<string, string> = {
 function canonicalCourseName(course?: string) {
   const value = String(course || '').trim();
   return courseAliases[value] || value;
+}
+
+function hasCourseName(course?: string) {
+  return Boolean(String(course || '').trim());
 }
 
 function normalizedCourseKey(course?: string) {
@@ -42,7 +46,8 @@ export function courseDealSize(course?: string, courseDeals: readonly CourseDeal
   const courseName = canonicalCourseName(course);
   const courseKey = normalizedCourseKey(courseName);
   const matched = courseDeals.find((item) => courseRuleNames(item).includes(courseKey));
-  return validDealSize(matched?.dealSize) || DEFAULT_COURSE_DEAL_SIZE;
+  const fallbackMatched = courseDealSizeDefaults.find((item) => courseRuleNames(item).includes(courseKey));
+  return validDealSize(matched?.dealSize) || validDealSize(fallbackMatched?.dealSize) || DEFAULT_COURSE_DEAL_SIZE;
 }
 
 export function normalizeDiscountPercent(value?: number | string) {
@@ -65,9 +70,10 @@ export function financeDefaultsForLead(
 ) {
   const configuredDealSize = courseDealSize(lead.interestedCourse, courseDeals);
   const existingDealSize = validDealSize(lead.dealSize);
-  const dealSize = options.preferExistingDealSize === false
-    ? configuredDealSize
-    : existingDealSize || configuredDealSize;
+  const preferExistingDealSize = options.preferExistingDealSize ?? !hasCourseName(lead.interestedCourse);
+  const dealSize = preferExistingDealSize
+    ? existingDealSize || configuredDealSize
+    : configuredDealSize;
   const discountPercent = normalizeDiscountPercent(lead.discountPercent);
   const expectedRevenue = expectedRevenueFrom(dealSize, discountPercent);
   return {
@@ -80,9 +86,12 @@ export function financeDefaultsForLead(
 
 export function expectedRevenueAmount(lead: Partial<Lead>, courseDeals?: readonly CourseDealSizeRule[]) {
   const finance = financeDefaultsForLead(lead, courseDeals);
-  return Number(lead.expectedRevenue ?? finance.expectedRevenue) || 0;
+  return Number(hasCourseName(lead.interestedCourse) ? finance.expectedRevenue : lead.expectedRevenue ?? finance.expectedRevenue) || 0;
 }
 
 export function revenueAmount(lead: Partial<Lead>, courseDeals?: readonly CourseDealSizeRule[]) {
-  return Number(lead.revenue ?? (lead.status === WON_LEAD_STATUS ? expectedRevenueAmount(lead, courseDeals) : 0)) || 0;
+  const explicitRevenue = validDealSize(lead.revenue);
+  if (lead.status !== WON_LEAD_STATUS) return explicitRevenue || 0;
+  if (!hasCourseName(lead.interestedCourse)) return explicitRevenue || validDealSize(lead.dealSize) || expectedRevenueAmount(lead, courseDeals);
+  return financeDefaultsForLead(lead, courseDeals, { preferExistingDealSize: false }).dealSize;
 }

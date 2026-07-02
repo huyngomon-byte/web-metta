@@ -17,10 +17,11 @@ export const BRAND = {
   cyan: '#16A9D8',
 };
 
-export const COURSE_OPTIONS = ['METTA Kiddies', 'METTA on Phonics', 'METTA Young Learner', 'IELTS Junior', 'METTA Summer 2026'] as const;
+export const COURSE_OPTIONS = ['METTA Kiddies', 'METTA on Phonics', 'METTA Young Learner', 'IELTS Junior', 'METTA Summer 2026', 'Global Citizen Club'] as const;
 export const STAFF_OPTIONS = ['METTA Admin'] as const;
 export const DEFAULT_DEAL_CURRENCY = 'VND';
 export const DEFAULT_COURSE_DEAL_SIZE = 20000000;
+export const GLOBAL_CITIZEN_CLUB_DEAL_SIZE = 499000;
 const SUMMER_HERO_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
 
 export const SUMMER_ENGLISH_WARMUP_NOTE = 'Mỗi buổi học dành khoảng 10–15 phút đầu giờ cho hoạt động tiếng Anh:';
@@ -266,7 +267,7 @@ export const PUBLIC_PROGRAMS = [
     eyebrow: 'English Project Club',
     ageRange: 'Lớp 1-7',
     duration: '8 buổi học · 1.5 giờ/buổi · lớp 10-15 học sinh',
-    dealSize: DEFAULT_COURSE_DEAL_SIZE,
+    dealSize: GLOBAL_CITIZEN_CLUB_DEAL_SIZE,
     dealCurrency: DEFAULT_DEAL_CURRENCY,
     image: '/brand/metta-summer-hero-4x3.jpg',
     summary: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
@@ -438,6 +439,7 @@ export const courseDealSizeDefaults = [
   { courseName: 'METTA Young Learner', dealSize: DEFAULT_COURSE_DEAL_SIZE },
   { courseName: 'IELTS Junior', dealSize: DEFAULT_COURSE_DEAL_SIZE },
   { courseName: 'METTA Summer 2026', dealSize: 1999000 },
+  { courseName: 'Global Citizen Club', dealSize: GLOBAL_CITIZEN_CLUB_DEAL_SIZE, aliases: ['global-citizen-club', 'English Project Club'] },
 ] as const;
 
 export const pendingReasonOptions = [

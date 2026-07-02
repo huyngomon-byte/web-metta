@@ -84,10 +84,10 @@ function applyFinanceDefaults<T extends Partial<Lead>>(
 ): T {
   if (lead.status !== DEAL_QUOTED_STATUS && lead.status !== WON_LEAD_STATUS) return lead;
   const finance = financeDefaultsForLead(lead, courseDealSizes, options);
+  const financed = { ...lead, ...finance };
   return {
-    ...lead,
-    ...finance,
-    ...(lead.status === WON_LEAD_STATUS ? { revenue: lead.revenue || finance.expectedRevenue } : {}),
+    ...financed,
+    ...(lead.status === WON_LEAD_STATUS ? { revenue: revenueAmount(financed, courseDealSizes) } : {}),
   };
 }
 
@@ -444,7 +444,7 @@ export default function LeadDetailPage() {
                   <>
                     <Field label="Deal size">
                       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800">
-                        {formatCurrency(lead.dealSize || financeDefaultsForLead(lead, courseDealSizes).dealSize, lead.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                        {formatCurrency(financeDefaultsForLead(lead, courseDealSizes).dealSize, lead.dealCurrency || DEFAULT_DEAL_CURRENCY)}
                       </div>
                     </Field>
                     <Field label="% discount">

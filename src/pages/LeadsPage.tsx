@@ -284,10 +284,10 @@ function applyFinanceDefaults<T extends Partial<Lead>>(
 ): T {
   if (lead.status !== DEAL_QUOTED_STATUS && lead.status !== WON_LEAD_STATUS) return lead;
   const finance = financeDefaultsForLead(lead, courseDealSizes, options);
+  const financed = { ...lead, ...finance };
   return {
-    ...lead,
-    ...finance,
-    ...(lead.status === WON_LEAD_STATUS ? { revenue: lead.revenue || finance.expectedRevenue } : {}),
+    ...financed,
+    ...(lead.status === WON_LEAD_STATUS ? { revenue: revenueAmount(financed, courseDealSizes) } : {}),
   };
 }
 
@@ -1521,7 +1521,7 @@ function LeadForm({
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Deal size</label>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800">
-                    {formatCurrency(value.dealSize || financeDefaultsForLead(value, courseDealSizes).dealSize, value.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                    {formatCurrency(financeDefaultsForLead(value, courseDealSizes).dealSize, value.dealCurrency || DEFAULT_DEAL_CURRENCY)}
                   </div>
                 </div>
                 <div>
@@ -2278,7 +2278,7 @@ function Kanban({
         discountPercent: financed.discountPercent,
         expectedRevenue: financed.expectedRevenue,
         dealCurrency: financed.dealCurrency,
-        ...(nextStatus === WON_LEAD_STATUS ? { revenue: financed.revenue || financed.expectedRevenue } : {}),
+        ...(nextStatus === WON_LEAD_STATUS ? { revenue: wonValue(financed, courseDealSizes) } : {}),
       };
     }
     const savedLeads = await leadService.saveLead({ ...lead, ...confirmedPatch });
@@ -2837,7 +2837,7 @@ function LeadKanbanCard({
       discountPercent: financed.discountPercent,
       expectedRevenue: financed.expectedRevenue,
       dealCurrency: financed.dealCurrency,
-      ...(financed.status === WON_LEAD_STATUS ? { revenue: financed.revenue || financed.expectedRevenue } : {}),
+      ...(financed.status === WON_LEAD_STATUS ? { revenue: wonValue(financed, courseDealSizes) } : {}),
     };
   }
 
@@ -2991,7 +2991,7 @@ function LeadKanbanCard({
           {draft.status === DEAL_QUOTED_STATUS && (
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">
-                Deal: {formatCurrency(draft.dealSize || financeDefaultsForLead(draft, courseDealSizes).dealSize, draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                Deal: {formatCurrency(financeDefaultsForLead(draft, courseDealSizes).dealSize, draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
               </div>
               <Select value={String(draft.discountPercent || financeDefaultsForLead(draft, courseDealSizes).discountPercent)} disabled={savingDraft} onChange={(event) => commit(financePatch({ discountPercent: Number(event.target.value) }))}>
                 {discountPercentOptions.map((percent) => <option key={percent} value={percent}>Discount {percent}%</option>)}

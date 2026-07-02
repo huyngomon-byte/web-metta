@@ -135,8 +135,8 @@ function cleanedStatus(value: unknown) {
 export function leadToExcelRow(lead: Lead) {
   return Object.fromEntries(leadExcelColumns.map((column) => {
     let value = lead[column.key];
-    if (column.key === 'expectedRevenue') value = lead.expectedRevenue || expectedRevenueAmount(lead);
-    if (column.key === 'revenue') value = lead.revenue || revenueAmount(lead);
+    if (column.key === 'expectedRevenue') value = expectedRevenueAmount(lead);
+    if (column.key === 'revenue') value = revenueAmount(lead);
     return [column.label, value ?? ''];
   }));
 }
