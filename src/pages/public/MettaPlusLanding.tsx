@@ -1481,7 +1481,7 @@ export default function MettaPlusLanding() {
         );
       case 'Metta+ Journey':
         return (
-          <section id="metta-summer-roadmap" className="bg-[#FFF7EC] px-5 py-14 sm:px-6 lg:py-18">
+          <section id="metta-summer-roadmap" className="scroll-mt-24 bg-[#FFF7EC] px-5 py-14 sm:px-6 lg:py-18">
             <div className="mx-auto max-w-[1180px]">
               <SectionHeader title={config.journeyTitle} desc={config.journeyDesc} />
               <div className="grid gap-4 lg:grid-cols-4">

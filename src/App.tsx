@@ -73,6 +73,7 @@ const PublicProgramDetailPage = lazyWithRetry(() => import('@/pages/public/Publi
 const PublicPageRouter = lazyWithRetry(() => import('@/pages/public/PublicPageRouter'));
 const PublicEbookLanding = lazyWithRetry(() => import('@/pages/public/PublicEbookLanding'));
 const MettaPlusLanding = lazyWithRetry(() => import('@/pages/public/MettaPlusLanding'));
+const EnglishClubLanding = lazyWithRetry(() => import('@/pages/public/EnglishClubLanding'));
 const PublicNotFoundPage = lazyWithRetry(() => import('@/pages/public/PublicNotFoundPage'));
 
 const AdminAuthLayout = lazyWithRetry(() => import('@/routes/AdminAuthLayout'));
@@ -86,6 +87,7 @@ const ThemeSettingsPage = lazyWithRetry(() => import('@/pages/ThemeSettingsPage'
 const ProgramsCmsPage = lazyWithRetry(() => import('@/pages/ProgramsCmsPage'));
 const HeaderMenuPage = lazyWithRetry(() => import('@/pages/HeaderMenuPage'));
 const FooterPage = lazyWithRetry(() => import('@/pages/FooterPage'));
+const EnglishClubCmsPage = lazyWithRetry(() => import('@/pages/EnglishClubCmsPage'));
 const LegalPagesPage = lazyWithRetry(() => import('@/pages/LegalPagesPage'));
 const BlogAdminPage = lazyWithRetry(() => import('@/pages/BlogAdminPage'));
 const MediaLibraryPage = lazyWithRetry(() => import('@/pages/MediaLibraryPage'));
@@ -132,6 +134,9 @@ export default function App() {
             <Route path="/metta-summer" element={<MettaPlusLanding />} />
             <Route path="/lp/metta-summer" element={<MettaPlusLanding />} />
             <Route path="/p/metta-summer" element={<MettaPlusLanding />} />
+            <Route path="/clb-tieng-anh" element={<EnglishClubLanding />} />
+            <Route path="/lp/clb-tieng-anh" element={<EnglishClubLanding />} />
+            <Route path="/p/clb-tieng-anh" element={<EnglishClubLanding />} />
             <Route path="/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
             <Route path="/lp/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
             <Route path="/p/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
@@ -159,6 +164,7 @@ export default function App() {
                   <Route path="/cms/programs" element={<ProgramsCmsPage />} />
                   <Route path="/cms/header-menu" element={<HeaderMenuPage />} />
                   <Route path="/cms/footer" element={<FooterPage />} />
+                  <Route path="/cms/global-citizen-club" element={<EnglishClubCmsPage />} />
                   <Route path="/cms/legal" element={<LegalPagesPage />} />
                   <Route path="/cms/blog" element={<BlogAdminPage />} />
                   <Route path="/media" element={<MediaLibraryPage />} />

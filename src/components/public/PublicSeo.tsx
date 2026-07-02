@@ -10,6 +10,7 @@ const SITE_URL = 'https://metta.edu.vn';
 const PUBLIC_SITE_URL = 'https://www.metta.edu.vn';
 const LOGO_URL = `${SITE_URL}/logo.png`;
 const METTA_SUMMER_OG_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
+const ENGLISH_CLUB_OG_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
 const DEFAULT_MAP_URL = 'https://www.google.com/maps/place/Metta+Academy/@20.9664565,105.7732044,17z/data=!4m14!1m7!3m6!1s0x3134538655bb7f0f:0xdc927bc6493c2501!2sMetta+Academy!8m2!3d20.9664515!4d105.7757793!16s%2Fg%2F11z810c9f8!3m5!1s0x3134538655bb7f0f:0xdc927bc6493c2501!8m2!3d20.9664515!4d105.7757793!16s%2Fg%2F11z810c9f8?entry=ttu&g_ep=EgoyMDI2MDYxMy4wIKXMDSoASAFQAw%3D%3D';
 const JSONLD_SCRIPT_ID = 'metta-jsonld';
 const METTA_SUMMER_PATHS = new Set([
@@ -19,6 +20,11 @@ const METTA_SUMMER_PATHS = new Set([
   '/metta-plus',
   '/lp/metta-plus',
   '/p/metta-plus',
+]);
+const ENGLISH_CLUB_PATHS = new Set([
+  '/clb-tieng-anh',
+  '/lp/clb-tieng-anh',
+  '/p/clb-tieng-anh',
 ]);
 
 function isAdminPath(pathname: string) {
@@ -39,6 +45,7 @@ function isAdminPath(pathname: string) {
 function pageSlugForPath(pathname: string) {
   if (pathname === '/') return 'homepage';
   if (METTA_SUMMER_PATHS.has(pathname)) return 'metta-summer';
+  if (ENGLISH_CLUB_PATHS.has(pathname)) return 'clb-tieng-anh';
   if (pathname === '/p/landing-page-phonics' || pathname === '/p/ebook-mam-non' || pathname === '/lp/sach-tien-tieu-hoc') return 'ebook-mam-non';
   const publicPageMatch = pathname.match(/^\/p\/([^/]+)/);
   return publicPageMatch?.[1] || '';
@@ -58,6 +65,13 @@ function seoForPath(pathname: string, settings: SiteSettings, pages: CmsPage[]) 
     return {
       title: 'METTA Summer 2026 | Landing Page METTA Academy',
       description: 'Landing page đăng ký METTA Summer 2026 cho trẻ 4–11 tuổi với Mỹ thuật, Cờ vua, Thanh nhạc, Nhảy & Múa và Showcase cuối khóa.',
+    };
+  }
+
+  if (ENGLISH_CLUB_PATHS.has(pathname)) {
+    return {
+      title: 'Global Citizen Club | METTA Academy',
+      description: 'Global Citizen Club tại METTA: CLB tiếng Anh dự án với 100% giáo viên nước ngoài, 8 buổi, 1.5h/buổi, showcase cuối khóa. Đăng ký test trình độ 1-1 hoặc 2 buổi CLB miễn phí.',
     };
   }
 
@@ -343,7 +357,11 @@ export function PublicSeo() {
         if (!active) return;
         const seo = seoForPath(pathname, settings, pages);
         const canonical = canonicalUrl(pathname);
-        const image = METTA_SUMMER_PATHS.has(pathname) ? absoluteUrl(METTA_SUMMER_OG_IMAGE, window.location.origin) : '';
+        const image = METTA_SUMMER_PATHS.has(pathname)
+          ? absoluteUrl(METTA_SUMMER_OG_IMAGE, window.location.origin)
+          : ENGLISH_CLUB_PATHS.has(pathname)
+            ? absoluteUrl(ENGLISH_CLUB_OG_IMAGE, window.location.origin)
+            : '';
         applyCommonSeo(seo, canonical, image);
         upsertStructuredData(buildStructuredData(pathname, seo, settings.seoDescription || DEFAULT_DESCRIPTION, settings.mapUrl || DEFAULT_MAP_URL));
       })
