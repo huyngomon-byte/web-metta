@@ -1319,6 +1319,7 @@ function ProgramCard({
   const isCourseTemplate = template === 'course';
   const isSkillsTemplate = template === 'skills';
   const isGlobalCitizenClub = program.slug === GCC_PROGRAM_SLUG;
+  const showGenericCourseFields = isCourseTemplate && !isGlobalCitizenClub;
 
   return (
     <Card className={`${open ? 'border-[#003B7A]/30 shadow-md' : ''} ${program.visible === false ? 'opacity-60 grayscale-[0.2]' : ''}`}>
@@ -1375,6 +1376,13 @@ function ProgramCard({
 
       {open && (
         <CardContent className="flex flex-col gap-5">
+          {isGlobalCitizenClub ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-400">
+                Global Citizen Club dùng thiết kế trang riêng — không dùng Mẫu hiển thị/Ảnh slider/Điểm nổi bật/Phương pháp/Kết quả đầu ra/Lộ trình học/Kỹ năng tích hợp. Chỉnh nội dung trang ở mục "Thiết kế trang Global Citizen Club" bên dưới.
+              </p>
+            </div>
+          ) : (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Mẫu hiển thị</p>
             <div className="flex flex-wrap gap-2">
@@ -1398,6 +1406,7 @@ function ProgramCard({
                 : 'Mẫu chương trình học dùng layout chương trình chính quy với điểm nổi bật, phương pháp, kết quả và lộ trình.'}
             </p>
           </div>
+          )}
 
           {/* Basic info */}
           <div className="grid gap-3 md:grid-cols-2">
@@ -1447,7 +1456,7 @@ function ProgramCard({
 
           <HomeDisplayEditor program={program} onChange={onChange} />
 
-          {isCourseTemplate && (
+          {showGenericCourseFields && (
           <EditorSection
             title="Ảnh slider"
             subtitle="Upload hoặc dán URL ảnh dùng ở trang chi tiết chương trình."
@@ -1461,6 +1470,7 @@ function ProgramCard({
           </EditorSection>
           )}
 
+          {!isGlobalCitizenClub && (
           <div className="flex flex-col gap-1">
             <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
               {isSkillsTemplate ? 'Mô tả ngắn trên hero' : 'Mô tả chi tiết'}
@@ -1471,8 +1481,9 @@ function ProgramCard({
               rows={3}
             />
           </div>
+          )}
 
-          {isCourseTemplate && (
+          {showGenericCourseFields && (
           <>
           {/* Tiêu đề section "Điểm nổi bật" */}
           <EditorSection
