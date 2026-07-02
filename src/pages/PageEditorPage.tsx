@@ -221,10 +221,10 @@ function parseArr<T>(json: string | undefined, fallback: T[]): T[] {
   try { const v = JSON.parse(json); return Array.isArray(v) ? v : fallback; }
   catch { return fallback; }
 }
-function Label({ children }: { children: React.ReactNode }) {
+export function Label({ children }: { children: React.ReactNode }) {
   return <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide block mb-1">{children}</label>;
 }
-function FieldCol({ children, span2 = false }: { children: React.ReactNode; span2?: boolean }) {
+export function FieldCol({ children, span2 = false }: { children: React.ReactNode; span2?: boolean }) {
   return <div className={span2 ? 'md:col-span-2' : ''}>{children}</div>;
 }
 
@@ -803,7 +803,7 @@ function FacilitiesEditor({ value, onChange }: { value: string; onChange: (v: st
 }
 
 /* ── Ebook landing editors (Sách tiền tiểu học) ─────────────────────── */
-function parseObj<T extends object>(json: string | undefined, fallback: T): T {
+export function parseObj<T extends object>(json: string | undefined, fallback: T): T {
   if (!json) return fallback;
   try {
     const v = JSON.parse(json);
@@ -830,7 +830,7 @@ function StringListEditor({ label, hint, items, onChange, placeholder }: {
   );
 }
 
-function ImagesGridEditor({ label, images, onChange, sizeNote }: { label: string; images: string[]; onChange: (next: string[]) => void; sizeNote?: string }) {
+export function ImagesGridEditor({ label, images, onChange, sizeNote }: { label: string; images: string[]; onChange: (next: string[]) => void; sizeNote?: string }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
@@ -1790,14 +1790,14 @@ function MettaPlusWeeklyPlanSectionEditor({ section, onChange }: { section: Page
   );
 }
 
-const GCC_ICON_MAP: Record<string, LucideIcon> = {
+export const GCC_ICON_MAP: Record<string, LucideIcon> = {
   ClipboardCheck, CalendarCheck, MessageCircle, SmilePlus, Presentation, GraduationCap,
   Clock, Star, Users, PartyPopper, Sprout, Rocket, Mic2, BookOpen, Globe2, Swords,
   Send, Sparkles, Heart, Target, Trophy, CheckCircle2, Lightbulb, Palette, Handshake, Puzzle,
 };
 const GCC_ICON_NAMES = Object.keys(GCC_ICON_MAP);
 
-function GccIconSelect({ value, onChange, label = 'Icon' }: { value: string; onChange: (icon: string) => void; label?: string }) {
+export function GccIconSelect({ value, onChange, label = 'Icon' }: { value: string; onChange: (icon: string) => void; label?: string }) {
   const Preview = GCC_ICON_MAP[value] || GCC_ICON_MAP.Star;
   return (
     <div>
@@ -1812,7 +1812,7 @@ function GccIconSelect({ value, onChange, label = 'Icon' }: { value: string; onC
   );
 }
 
-const GCC_THEME_OPTIONS: { value: string; label: string; color: string }[] = [
+export const GCC_THEME_OPTIONS: { value: string; label: string; color: string }[] = [
   { value: 'orange', label: 'Cam', color: '#F05A1A' },
   { value: 'cyan', label: 'Cyan', color: '#00A6D6' },
   { value: 'mint', label: 'Xanh mint', color: '#12B888' },
@@ -1820,7 +1820,7 @@ const GCC_THEME_OPTIONS: { value: string; label: string; color: string }[] = [
   { value: 'navy', label: 'Navy', color: '#173A66' },
 ];
 
-function GccThemeSelect({ value, onChange, label = 'Màu' }: { value: string; onChange: (theme: string) => void; label?: string }) {
+export function GccThemeSelect({ value, onChange, label = 'Màu' }: { value: string; onChange: (theme: string) => void; label?: string }) {
   const current = GCC_THEME_OPTIONS.find((item) => item.value === value) || GCC_THEME_OPTIONS[0];
   return (
     <div>
@@ -1841,7 +1841,7 @@ const DEFAULT_GCC_HERO_EXTRA: GccHeroExtra = {
   badges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'],
   slides: ['/brand/metta-summer-hero-4x3.jpg', '/brand/workshop-kids.jpg', '/brand/hero-classroom.png'],
 };
-function GccHeroSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccHeroSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccHeroExtra>(section.extraData, DEFAULT_GCC_HERO_EXTRA);
   const badges = extra.badges?.length === 3 ? extra.badges : DEFAULT_GCC_HERO_EXTRA.badges;
   const slides = extra.slides?.length ? extra.slides : DEFAULT_GCC_HERO_EXTRA.slides;
@@ -1879,7 +1879,7 @@ const DEFAULT_GCC_HOOKS_EXTRA: GccHooksExtra = {
     { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử', icon: 'CalendarCheck', theme: 'cyan' },
   ],
 };
-function GccHooksSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccHooksSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccHooksExtra>(section.extraData, DEFAULT_GCC_HOOKS_EXTRA);
   const items = extra.items?.length === 2 ? extra.items : DEFAULT_GCC_HOOKS_EXTRA.items;
   const updateItem = (i: number, patch: Partial<GccHooksItem>) => onChange({
@@ -1915,7 +1915,7 @@ const DEFAULT_GCC_PROBLEMS_EXTRA: GccProblemsExtra = {
     { text: 'Có môi trường luyện nói với giáo viên nước ngoài', icon: 'GraduationCap', theme: 'mint' },
   ],
 };
-function GccProblemsSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccProblemsSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccProblemsExtra>(section.extraData, DEFAULT_GCC_PROBLEMS_EXTRA);
   const items = extra.items?.length === 4 ? extra.items : DEFAULT_GCC_PROBLEMS_EXTRA.items;
   const updateItem = (i: number, patch: Partial<GccProblemItem>) => onChange({
@@ -1950,7 +1950,7 @@ const DEFAULT_GCC_WHY_CLUB_EXTRA: GccWhyClubExtra = {
     { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
   ],
 };
-function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccWhyClubExtra>(section.extraData, DEFAULT_GCC_WHY_CLUB_EXTRA);
   const columns = extra.columns?.length === 4 ? extra.columns : DEFAULT_GCC_WHY_CLUB_EXTRA.columns;
   const updateCol = (i: number, patch: Partial<GccWhyClubColumn>) => onChange({
@@ -1991,7 +1991,7 @@ const DEFAULT_GCC_QUICK_INFO_EXTRA: GccQuickInfoExtra = {
     { text: 'Có Showcase cuối khóa', icon: 'PartyPopper', theme: 'navy' },
   ],
 };
-function GccQuickInfoSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccQuickInfoSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccQuickInfoExtra>(section.extraData, DEFAULT_GCC_QUICK_INFO_EXTRA);
   const items = extra.items?.length === 5 ? extra.items : DEFAULT_GCC_QUICK_INFO_EXTRA.items;
   const updateItem = (i: number, patch: Partial<GccQuickInfoItem>) => onChange({
@@ -2025,7 +2025,7 @@ const DEFAULT_GCC_AGES_EXTRA: GccAgesExtra = {
     { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'], icon: 'Mic2', theme: 'cyan' },
   ],
 };
-function GccAgesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccAgesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccAgesExtra>(section.extraData, DEFAULT_GCC_AGES_EXTRA);
   const cards = extra.cards?.length === 3 ? extra.cards : DEFAULT_GCC_AGES_EXTRA.cards;
   const updateCard = (i: number, patch: Partial<GccAgeCard>) => onChange({
@@ -2073,7 +2073,7 @@ const DEFAULT_GCC_ACTIVITIES_EXTRA: GccActivitiesExtra = {
   homeCenter: 'Hoạt động tại nhà',
   homeItems: ['Hoàn thiện sản phẩm', 'Thiết kế', 'Recording', 'Viết cảm nhận', 'Luyện thuyết trình', 'Ảnh & video sản phẩm'],
 };
-function GccActivitiesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccActivitiesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccActivitiesExtra>(section.extraData, DEFAULT_GCC_ACTIVITIES_EXTRA);
   const classItems = extra.classItems?.length === 6 ? extra.classItems : DEFAULT_GCC_ACTIVITIES_EXTRA.classItems;
   const homeItems = extra.homeItems?.length === 6 ? extra.homeItems : DEFAULT_GCC_ACTIVITIES_EXTRA.homeItems;
@@ -2117,7 +2117,7 @@ const DEFAULT_GCC_FORM_EXTRA: GccFormExtra = {
   address: 'METTA Hà Đông',
   footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai',
 };
-function GccFormSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function GccFormSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<GccFormExtra>(section.extraData, DEFAULT_GCC_FORM_EXTRA);
   const bullets = extra.bullets?.length === 3 ? extra.bullets : DEFAULT_GCC_FORM_EXTRA.bullets;
   const syncExtra = (patch: Partial<GccFormExtra>) => onChange({ extraData: JSON.stringify({ ...extra, bullets, ...patch }) });

@@ -11,8 +11,11 @@ import { cmsService } from '@/services/cmsService';
 import { usePages } from '@/hooks/useCms';
 import { formatDate, slugify } from '@/lib/utils';
 
+const HIDDEN_PAGE_IDS = new Set(['page-global-citizen-club']);
+
 export default function CmsPagesPage() {
-  const { pages, refresh } = usePages();
+  const { pages: allPages, refresh } = usePages();
+  const pages = allPages.filter((page) => !HIDDEN_PAGE_IDS.has(page.id));
   const [draft, setDraft] = useState<{ title: string; slug: string; status: 'draft' | 'published' }>({ title: '', slug: '', status: 'draft' });
   const [copyingId, setCopyingId] = useState('');
   const [message, setMessage] = useState('');

@@ -9,7 +9,42 @@ import { useThemeSettings } from '@/hooks/useCms';
 import { formatCurrency } from '@/lib/utils';
 import { cmsService } from '@/services/cmsService';
 import { publicCmsService } from '@/services/publicCmsService';
-import type { HighlightCard, ProgramCms, ProgramTemplate, RoadmapCard, SkillPetal, SummerStat, SummerAudienceItem, SummerModule, SummerShowcaseItem, SummerClassInfoRow, SummerGalleryImage, SummerSectionKey } from '@/types/cms';
+import {
+  GccActivitiesSectionEditor,
+  GccAgesSectionEditor,
+  GccFormSectionEditor,
+  GccHeroSectionEditor,
+  GccHooksSectionEditor,
+  GccProblemsSectionEditor,
+  GccQuickInfoSectionEditor,
+  GccWhyClubSectionEditor,
+} from '@/pages/PageEditorPage';
+import type { HighlightCard, PageSection, ProgramCms, ProgramTemplate, RoadmapCard, SkillPetal, SummerStat, SummerAudienceItem, SummerModule, SummerShowcaseItem, SummerClassInfoRow, SummerGalleryImage, SummerSectionKey } from '@/types/cms';
+
+const GCC_PROGRAM_SLUG = 'global-citizen-club';
+const GCC_PAGE_ID = 'page-global-citizen-club';
+
+const GCC_SECTION_EDITORS: Record<string, (props: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) => ReactNode> = {
+  'GCC Hero': GccHeroSectionEditor,
+  'GCC Hooks': GccHooksSectionEditor,
+  'GCC Problems': GccProblemsSectionEditor,
+  'GCC Why Club': GccWhyClubSectionEditor,
+  'GCC Quick Info': GccQuickInfoSectionEditor,
+  'GCC Ages': GccAgesSectionEditor,
+  'GCC Activities': GccActivitiesSectionEditor,
+  'GCC Form': GccFormSectionEditor,
+};
+
+const GCC_SECTION_LABELS: Record<string, string> = {
+  'GCC Hero': 'Banner đầu trang (Hero)',
+  'GCC Hooks': '2 quyền lợi miễn phí',
+  'GCC Problems': 'Vấn đề phụ huynh quan tâm',
+  'GCC Why Club': 'Tại sao nên chọn CLB',
+  'GCC Quick Info': 'Thông tin nhanh',
+  'GCC Ages': 'Độ tuổi phù hợp',
+  'GCC Activities': 'Hoạt động tại lớp & tại nhà',
+  'GCC Form': 'Form đăng ký cuối trang',
+};
 
 const DEFAULT_PROGRAMS: ProgramCms[] = PUBLIC_PROGRAMS.map((program) => ({
   ...program,
@@ -1196,6 +1231,67 @@ function SummerContentEditor({ program, onChange }: { program: ProgramCms; onCha
   );
 }
 
+function GccPageDesignEditor() {
+  const [sections, setSections] = useState<PageSection[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    cmsService.getSections(GCC_PAGE_ID).then((items) => {
+      if (active) setSections([...items].sort((a, b) => a.order - b.order));
+    });
+    return () => { active = false; };
+  }, []);
+
+  function updateSection(id: string, patch: Partial<PageSection>) {
+    setSaved(false);
+    setSections((prev) => prev?.map((s) => (s.id === id ? { ...s, ...patch } : s)) ?? prev);
+  }
+
+  async function handleSaveDesign() {
+    if (!sections) return;
+    setSaving(true);
+    setSaved(false);
+    try {
+      await Promise.all(sections.map((s) => cmsService.saveSection(s)));
+      setSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border-2 border-dashed border-[#16A9D8]/30 bg-[#EAF7FF]/50 p-4">
+      <div className="flex items-center gap-2 text-sm font-extrabold text-[#0B4A66]">
+        <Sparkles size={16} /> Thiết kế trang Global Citizen Club
+      </div>
+
+      {!sections ? (
+        <p className="text-sm font-semibold text-slate-400">Đang tải thiết kế trang...</p>
+      ) : (
+        <>
+          {sections.map((section) => {
+            const Editor = GCC_SECTION_EDITORS[section.type];
+            if (!Editor) return null;
+            return (
+              <EditorSection key={section.id} title={GCC_SECTION_LABELS[section.type] || section.type}>
+                <Editor section={section} onChange={(patch) => updateSection(section.id, patch)} />
+              </EditorSection>
+            );
+          })}
+          <div className="flex items-center gap-3">
+            <Button onClick={handleSaveDesign} disabled={saving} className="w-fit">
+              {saving ? 'Đang lưu...' : 'Lưu thiết kế trang'}
+            </Button>
+            {saved && <span className="text-xs font-bold text-emerald-600">Đã lưu.</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ProgramCard({
   program,
   index,
@@ -1222,6 +1318,7 @@ function ProgramCard({
   const template = programTemplateOf(program);
   const isCourseTemplate = template === 'course';
   const isSkillsTemplate = template === 'skills';
+  const isGlobalCitizenClub = program.slug === GCC_PROGRAM_SLUG;
 
   return (
     <Card className={`${open ? 'border-[#003B7A]/30 shadow-md' : ''} ${program.visible === false ? 'opacity-60 grayscale-[0.2]' : ''}`}>
@@ -1487,6 +1584,8 @@ function ProgramCard({
           {isSkillsTemplate && (
             <SummerContentEditor program={program} onChange={onChange} />
           )}
+
+          {isGlobalCitizenClub && <GccPageDesignEditor />}
         </CardContent>
       )}
     </Card>
