@@ -599,7 +599,15 @@ export default function EnglishClubLanding() {
     <div className="min-h-screen bg-white text-navy-deep">
       <header className="fixed top-0 z-[100] h-[72px] w-full border-b border-navy-deep/10 bg-pure-white/95 shadow-sm backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1180px] items-center justify-between px-5 sm:px-6 lg:px-4">
-          <a href="/" className="inline-flex items-center" aria-label="METTA Academy">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollTo('top');
+            }}
+            className="inline-flex items-center"
+            aria-label="METTA Academy"
+          >
             <img src={BRAND_LOGOS.onWhite} alt="METTA Academy" className="h-12 w-auto" />
           </a>
           <nav className="hidden items-center gap-7 text-[14px] font-bold text-navy-deep md:flex">
