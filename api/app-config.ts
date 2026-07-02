@@ -109,6 +109,7 @@ type LeadPageFilters = {
   source: string;
   centerName: string;
   course: string;
+  search: string;
   dateFrom: string;
   dateTo: string;
 };
@@ -158,6 +159,32 @@ function queryValue(value?: string | string[]) {
 
 function cleanQueryValue(value?: string | string[]) {
   return String(queryValue(value) || '').trim();
+}
+
+function normalizeLeadSearchText(value = '') {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeLeadSearchPhone(value = '') {
+  return String(value || '').replace(/\D/g, '').replace(/^84/, '0');
+}
+
+function leadMatchesSearch(data: Record<string, any>, rawQuery?: string) {
+  const query = String(rawQuery || '').trim();
+  if (!query) return true;
+  const textQuery = normalizeLeadSearchText(query);
+  const haystack = normalizeLeadSearchText(
+    `${data.fullName || ''} ${data.parentName || ''} ${data.studentName || ''} ${data.email || ''}`,
+  );
+  if (textQuery && haystack.includes(textQuery)) return true;
+  const phoneQuery = normalizeLeadSearchPhone(query);
+  return phoneQuery.length >= 3 && normalizeLeadSearchPhone(data.phone || '').includes(phoneQuery);
 }
 
 function serializable(data: Record<string, unknown> | undefined, id: string): PublicCmsDocument {
@@ -317,6 +344,7 @@ function readLeadPageFilters(req: VercelRequest, sinceDays: number): LeadPageFil
     source: cleanQueryValue(req.query?.source),
     centerName: cleanQueryValue(req.query?.centerName),
     course: cleanQueryValue(req.query?.course),
+    search: cleanQueryValue(req.query?.search),
     dateFrom: leadPageDateStart(cleanQueryValue(req.query?.dateFrom)) || fallbackDate.toISOString(),
     dateTo: leadPageDateEnd(cleanQueryValue(req.query?.dateTo)),
   };
@@ -503,10 +531,21 @@ function leadDocMatchesPageScope(data: FirebaseFirestore.DocumentData, user: App
   if (filters.source && String(data.source || '') !== filters.source) return false;
   if (filters.centerName && String(data.centerName || '') !== filters.centerName) return false;
   if (filters.course && String(data.interestedCourse || '') !== filters.course) return false;
+  if (!leadMatchesSearch(data, filters.search)) return false;
   const createdAt = String(data.createdAt || '');
   if (!createdAt || createdAt < filters.dateFrom) return false;
   if (filters.dateTo && createdAt > filters.dateTo) return false;
   return true;
+}
+
+function statusCountsForLeadDocs(docs: FirebaseFirestore.QueryDocumentSnapshot[], activeStatus?: string) {
+  const counts = Object.fromEntries(LEAD_STATUSES.map((status) => [status, 0])) as Record<string, number>;
+  docs.forEach((doc) => {
+    const status = String(doc.data().status || '');
+    if (activeStatus && status !== activeStatus) return;
+    if (status) counts[status] = (counts[status] || 0) + 1;
+  });
+  return counts;
 }
 
 async function writeLeadPageCache(input: {
@@ -567,6 +606,27 @@ async function readLeadNumberedPage(req: VercelRequest, res: VercelResponse) {
 
   const db = adminDb();
   const baseQuery = buildLeadPageQuery(db, user, filters);
+  if (filters.search) {
+    const searchSnap = await baseQuery.get();
+    const matchedDocs = searchSnap.docs.filter((doc) => leadMatchesSearch(doc.data(), filters.search));
+    const total = matchedDocs.length;
+    const totalPages = Math.ceil(total / pageSize);
+    const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+    const pageOffset = (page - 1) * pageSize;
+    const pageDocs = matchedDocs.slice(pageOffset, pageOffset + pageSize);
+    return res.status(200).json({
+      leads: pageDocs.map((item) => ({ ...item.data(), id: item.id })),
+      page,
+      pageSize,
+      total,
+      totalPages,
+      statusCounts: statusCountsForLeadDocs(matchedDocs, filters.status),
+      hasPrevious: page > 1,
+      hasNext: page < totalPages,
+      nextPageCursor: null,
+    });
+  }
+
   const scopeHash = leadPageScopeHash({ user, filters, pageSize, sinceDays });
   const cacheKey = leadPageCacheKey({ scopeHash, requestedPage });
   const cacheRef = db.collection('appCache').doc(cacheKey);
@@ -684,6 +744,7 @@ async function readLeadDatabaseSummary(req: VercelRequest, res: VercelResponse) 
     source: '',
     centerName: '',
     course: '',
+    search: '',
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo,
   };

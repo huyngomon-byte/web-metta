@@ -66,6 +66,7 @@ type LeadPageOptions = {
   source?: string;
   centerName?: string;
   course?: string;
+  search?: string;
 };
 
 export type LeadNumberedPageOptions = {
@@ -80,6 +81,7 @@ export type LeadNumberedPageOptions = {
   source?: string;
   centerName?: string;
   course?: string;
+  search?: string;
 };
 
 export type LeadNumberedPageResult = {
@@ -738,12 +740,39 @@ function inLeadPageDateRange(lead: Lead, dateFrom: string, dateTo: string) {
   return true;
 }
 
+function normalizeLeadSearchText(value = '') {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeLeadSearchPhone(value = '') {
+  return String(value || '').replace(/\D/g, '').replace(/^84/, '0');
+}
+
+function leadMatchesSearch(lead: Partial<Lead>, rawQuery?: string) {
+  const query = String(rawQuery || '').trim();
+  if (!query) return true;
+  const textQuery = normalizeLeadSearchText(query);
+  const haystack = normalizeLeadSearchText(
+    `${lead.fullName || ''} ${lead.parentName || ''} ${lead.studentName || ''} ${lead.email || ''}`,
+  );
+  if (textQuery && haystack.includes(textQuery)) return true;
+  const phoneQuery = normalizeLeadSearchPhone(query);
+  return phoneQuery.length >= 3 && normalizeLeadSearchPhone(lead.phone || '').includes(phoneQuery);
+}
+
 function leadMatchesServerFilters(lead: Lead, options: LeadPageOptions | LeadNumberedPageOptions, dateFrom: string, dateTo: string) {
   if (options.assignedTo && lead.assignedTo !== options.assignedTo) return false;
   if (options.status && lead.status !== options.status) return false;
   if (options.source && lead.source !== options.source) return false;
   if (options.centerName && lead.centerName !== options.centerName) return false;
   if (options.course && lead.interestedCourse !== options.course) return false;
+  if (!leadMatchesSearch(lead, options.search)) return false;
   return inLeadPageDateRange(lead, dateFrom, dateTo);
 }
 
@@ -766,6 +795,7 @@ function appendLeadPageFilterParams(params: URLSearchParams, options: LeadNumber
   if (options.source) params.set('source', options.source);
   if (options.centerName) params.set('centerName', options.centerName);
   if (options.course) params.set('course', options.course);
+  if (options.search?.trim()) params.set('search', options.search.trim());
 }
 
 async function fetchRemoteNumberedLeadPage(options: LeadNumberedPageOptions, pageSize: number, requestedPage: number): Promise<LeadNumberedPageResult> {

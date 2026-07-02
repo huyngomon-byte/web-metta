@@ -17,6 +17,7 @@ type UseLeadsOptions = {
   source?: string;
   centerName?: string;
   course?: string;
+  search?: string;
 };
 
 function mergeLeads(incoming: Lead[], existing: Lead[]) {
@@ -39,6 +40,7 @@ export function useLeads({
   source,
   centerName,
   course,
+  search,
 }: UseLeadsOptions = {}) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [nextCursor, setNextCursor] = useState<LeadPageCursor | null>(null);
@@ -81,6 +83,7 @@ export function useLeads({
         source,
         centerName,
         course,
+        search,
       });
       currentPageRef.current = result.page;
       totalPagesRef.current = result.totalPages;
@@ -107,7 +110,7 @@ export function useLeads({
     } finally {
       setLoadingPage(false);
     }
-  }, [assignedTo, centerName, course, dateFrom, dateTo, pageSize, sinceDays, source, status]);
+  }, [assignedTo, centerName, course, dateFrom, dateTo, pageSize, search, sinceDays, source, status]);
 
   const refresh = useCallback(async () => {
     setError('');
@@ -117,7 +120,7 @@ export function useLeads({
         return;
       }
       if (mode === 'paged') {
-        const page = await leadService.getLeadsPage({ pageSize, sinceDays, dateFrom, dateTo, assignedTo, status, source, centerName, course });
+        const page = await leadService.getLeadsPage({ pageSize, sinceDays, dateFrom, dateTo, assignedTo, status, source, centerName, course, search });
         setLeads(page.leads);
         setNextCursor(page.nextCursor);
         setHasMore(page.hasMore);
@@ -132,7 +135,7 @@ export function useLeads({
       console.warn('[useLeads] Cannot load leads:', err);
       setError(describeFriendlyDataError(err, 'dữ liệu lead'));
     }
-  }, [assignedTo, centerName, course, dateFrom, dateTo, loadNumberedPage, mode, pageSize, sinceDays, source, status]);
+  }, [assignedTo, centerName, course, dateFrom, dateTo, loadNumberedPage, mode, pageSize, search, sinceDays, source, status]);
 
   const goToPage = useCallback(async (targetPage: number, force = false) => {
     if (mode !== 'numbered' || loadingPage) return;
@@ -145,7 +148,7 @@ export function useLeads({
     setLoadingMore(true);
     setError('');
     try {
-      const page = await leadService.getLeadsPage({ pageSize, cursor: nextCursor, sinceDays, dateFrom, dateTo, assignedTo, status, source, centerName, course });
+      const page = await leadService.getLeadsPage({ pageSize, cursor: nextCursor, sinceDays, dateFrom, dateTo, assignedTo, status, source, centerName, course, search });
       setLeads((current) => mergeLeads(page.leads, current));
       setNextCursor(page.nextCursor);
       setHasMore(page.hasMore);
@@ -155,7 +158,7 @@ export function useLeads({
     } finally {
       setLoadingMore(false);
     }
-  }, [assignedTo, centerName, course, dateFrom, dateTo, hasMore, loadingMore, nextCursor, pageSize, sinceDays, source, status]);
+  }, [assignedTo, centerName, course, dateFrom, dateTo, hasMore, loadingMore, nextCursor, pageSize, search, sinceDays, source, status]);
 
   useEffect(() => {
     if (mode === 'numbered') {

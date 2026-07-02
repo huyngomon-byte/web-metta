@@ -175,33 +175,6 @@ function leadDisplayName(lead: Partial<Lead>) {
   return String(lead.studentName || lead.parentName || lead.fullName || '').trim();
 }
 
-// Bỏ dấu tiếng Việt + lowercase + trim để search không phân biệt dấu/hoa-thường/khoảng trắng.
-function normalizeSearchText(value = '') {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[đ]/g, 'd')
-    .trim();
-}
-
-// Chuẩn hóa SĐT: bỏ ký tự không phải số, quy +84/84 về 0 để "0901..." và "+84901..." khớp nhau.
-function normalizePhone(value = '') {
-  return value.replace(/\D/g, '').replace(/^84/, '0');
-}
-
-function matchesLeadSearch(lead: Partial<Lead>, rawQuery: string) {
-  const query = (rawQuery || '').trim();
-  if (!query) return true;
-  const textQuery = normalizeSearchText(query);
-  const haystack = normalizeSearchText(
-    `${lead.fullName || ''} ${lead.parentName || ''} ${lead.studentName || ''} ${lead.email || ''}`,
-  );
-  if (textQuery && haystack.includes(textQuery)) return true;
-  const phoneQuery = normalizePhone(query);
-  if (phoneQuery.length >= 3 && normalizePhone(lead.phone || '').includes(phoneQuery)) return true;
-  return false;
-}
 
 function priorityLabel(level?: number) {
   const value = Number(level || 1);
@@ -421,6 +394,7 @@ export default function LeadsPage() {
     source: filters.source,
     centerName: filters.centerName,
     course: filters.course,
+    search: filters.search,
   });
   const [view, setView] = useState<'table' | 'kanban'>(searchParams.get('view') === 'table' ? 'table' : 'kanban');
   const focusLeadId = searchParams.get('leadId') || '';
@@ -516,11 +490,8 @@ export default function LeadsPage() {
 
   const matchesClientFilters = useCallback((lead: Lead) => {
     const priority = priorityForLead(sourceConfigs, lead);
-    return (
-      matchesLeadSearch(lead, filters.search) &&
-      (!filters.priorityLevel || String(priority) === filters.priorityLevel)
-    );
-  }, [filters.priorityLevel, filters.search, sourceConfigs]);
+    return !filters.priorityLevel || String(priority) === filters.priorityLevel;
+  }, [filters.priorityLevel, sourceConfigs]);
 
   const filtered = useMemo(() => leads.filter(matchesClientFilters), [leads, matchesClientFilters]);
   const initialLeadsLoading = loadingPage && leads.length === 0 && totalLeads === 0;
@@ -539,6 +510,7 @@ export default function LeadsPage() {
         source: filters.source,
         centerName: filters.centerName,
         course: filters.course,
+        search: filters.search,
       });
       const rows = exportLeads.filter(matchesClientFilters);
       if (!rows.length) {
@@ -557,6 +529,7 @@ export default function LeadsPage() {
     filters.course,
     filters.dateFrom,
     filters.dateTo,
+    filters.search,
     effectiveAssignedTo,
     filters.source,
     filters.status,
