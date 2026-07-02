@@ -268,7 +268,7 @@ export const PUBLIC_PROGRAMS = [
     duration: '8 buổi học · 1.5 giờ/buổi · lớp 10-15 học sinh',
     dealSize: DEFAULT_COURSE_DEAL_SIZE,
     dealCurrency: DEFAULT_DEAL_CURRENCY,
-    image: '/brand/hero-classroom.png',
+    image: '/brand/metta-summer-hero-4x3.jpg',
     summary: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
     description:
       'Global Citizen Club là CLB tiếng Anh trải nghiệm dành cho học sinh tiểu học và THCS, học tiếng Anh qua dự án, kể chuyện, thuyết trình và tranh biện cùng 100% giáo viên nước ngoài.',
