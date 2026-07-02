@@ -10,6 +10,7 @@ import { formatCurrency } from '@/lib/utils';
 import { cmsService } from '@/services/cmsService';
 import { publicCmsService } from '@/services/publicCmsService';
 import {
+  DEFAULT_METTA_PLUS_DATA,
   GccActivitiesSectionEditor,
   GccAgesSectionEditor,
   GccFormSectionEditor,
@@ -18,6 +19,13 @@ import {
   GccProblemsSectionEditor,
   GccQuickInfoSectionEditor,
   GccWhyClubSectionEditor,
+  MettaPlusCardsSectionEditor,
+  MettaPlusFormSectionEditor,
+  MettaPlusHeroSectionEditor,
+  MettaPlusPassSectionEditor,
+  MettaPlusSkillsSectionEditor,
+  MettaPlusVideoSectionEditor,
+  MettaPlusWeeklyPlanSectionEditor,
 } from '@/pages/PageEditorPage';
 import type { HighlightCard, PageSection, ProgramCms, ProgramTemplate, RoadmapCard, SkillPetal, SummerStat, SummerAudienceItem, SummerModule, SummerShowcaseItem, SummerClassInfoRow, SummerGalleryImage, SummerSectionKey } from '@/types/cms';
 
@@ -45,6 +53,49 @@ const GCC_SECTION_LABELS: Record<string, string> = {
   'GCC Activities': 'Hoạt động tại lớp & tại nhà',
   'GCC Form': 'Form đăng ký cuối trang',
 };
+
+const METTA_PLUS_PROGRAM_SLUG = 'metta-summer-2026';
+const METTA_PLUS_PAGE_ID = 'page-metta-plus';
+
+const METTA_PLUS_SECTION_LABELS: Record<string, string> = {
+  'Metta+ Hero': 'Banner đầu trang (Hero)',
+  'Metta+ Skills': 'Năng lực con phát triển',
+  'Metta+ Benefits': 'Con nhận được gì?',
+  'Metta+ Age Clubs': 'Nhóm tuổi / mốc lộ trình',
+  'Metta+ Pass': 'Card tóm tắt chương trình',
+  'Metta+ Journey': 'Lộ trình học',
+  'Metta+ Weekly Plan': 'Bảng lịch học từng tuần',
+  'Metta+ Reasons': 'Vì sao phụ huynh chọn?',
+  'Metta+ Video': 'Video & cảm nhận phụ huynh',
+  'Metta+ Form': 'Form đăng ký cuối trang',
+};
+
+function mettaPlusSectionEditor(section: PageSection, onChange: (patch: Partial<PageSection>) => void): ReactNode {
+  switch (section.type) {
+    case 'Metta+ Hero':
+      return <MettaPlusHeroSectionEditor section={section} onChange={onChange} />;
+    case 'Metta+ Skills':
+      return <MettaPlusSkillsSectionEditor section={section} onChange={onChange} />;
+    case 'Metta+ Benefits':
+      return <MettaPlusCardsSectionEditor section={section} label="6 card: Con nhận được gì?" fallback={DEFAULT_METTA_PLUS_DATA.benefits} onChange={onChange} />;
+    case 'Metta+ Age Clubs':
+      return <MettaPlusCardsSectionEditor section={section} label="4 card: Nhóm tuổi / mốc lộ trình" fallback={DEFAULT_METTA_PLUS_DATA.ageGroups} onChange={onChange} />;
+    case 'Metta+ Pass':
+      return <MettaPlusPassSectionEditor section={section} onChange={onChange} />;
+    case 'Metta+ Journey':
+      return <MettaPlusCardsSectionEditor section={section} label="4 bước hành trình" fallback={DEFAULT_METTA_PLUS_DATA.journey} onChange={onChange} />;
+    case 'Metta+ Weekly Plan':
+      return <MettaPlusWeeklyPlanSectionEditor section={section} onChange={onChange} />;
+    case 'Metta+ Reasons':
+      return <MettaPlusCardsSectionEditor section={section} label="5 card: Vì sao phụ huynh chọn?" fallback={DEFAULT_METTA_PLUS_DATA.reasons} onChange={onChange} />;
+    case 'Metta+ Video':
+      return <MettaPlusVideoSectionEditor section={section} onChange={onChange} />;
+    case 'Metta+ Form':
+      return <MettaPlusFormSectionEditor section={section} onChange={onChange} />;
+    default:
+      return null;
+  }
+}
 
 const DEFAULT_PROGRAMS: ProgramCms[] = PUBLIC_PROGRAMS.map((program) => ({
   ...program,
@@ -1292,6 +1343,67 @@ function GccPageDesignEditor() {
   );
 }
 
+function MettaPlusPageDesignEditor() {
+  const [sections, setSections] = useState<PageSection[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    cmsService.getSections(METTA_PLUS_PAGE_ID).then((items) => {
+      if (active) setSections([...items].sort((a, b) => a.order - b.order));
+    });
+    return () => { active = false; };
+  }, []);
+
+  function updateSection(id: string, patch: Partial<PageSection>) {
+    setSaved(false);
+    setSections((prev) => prev?.map((s) => (s.id === id ? { ...s, ...patch } : s)) ?? prev);
+  }
+
+  async function handleSaveDesign() {
+    if (!sections) return;
+    setSaving(true);
+    setSaved(false);
+    try {
+      await Promise.all(sections.map((s) => cmsService.saveSection(s)));
+      setSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border-2 border-dashed border-[#F45A0A]/30 bg-[#FFF7ED]/50 p-4">
+      <div className="flex items-center gap-2 text-sm font-extrabold text-[#9A3412]">
+        <Sparkles size={16} /> Thiết kế trang METTA Summer 2026
+      </div>
+
+      {!sections ? (
+        <p className="text-sm font-semibold text-slate-400">Đang tải thiết kế trang...</p>
+      ) : (
+        <>
+          {sections.map((section) => {
+            const editor = mettaPlusSectionEditor(section, (patch) => updateSection(section.id, patch));
+            if (!editor) return null;
+            return (
+              <EditorSection key={section.id} title={METTA_PLUS_SECTION_LABELS[section.type] || section.type}>
+                {editor}
+              </EditorSection>
+            );
+          })}
+          <div className="flex items-center gap-3">
+            <Button onClick={handleSaveDesign} disabled={saving} className="w-fit">
+              {saving ? 'Đang lưu...' : 'Lưu thiết kế trang'}
+            </Button>
+            {saved && <span className="text-xs font-bold text-emerald-600">Đã lưu.</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ProgramCard({
   program,
   index,
@@ -1319,7 +1431,9 @@ function ProgramCard({
   const isCourseTemplate = template === 'course';
   const isSkillsTemplate = template === 'skills';
   const isGlobalCitizenClub = program.slug === GCC_PROGRAM_SLUG;
-  const showGenericCourseFields = isCourseTemplate && !isGlobalCitizenClub;
+  const isMettaSummer = program.slug === METTA_PLUS_PROGRAM_SLUG;
+  const hasDedicatedLandingPage = isGlobalCitizenClub || isMettaSummer;
+  const showGenericCourseFields = isCourseTemplate && !hasDedicatedLandingPage;
 
   return (
     <Card className={`${open ? 'border-[#003B7A]/30 shadow-md' : ''} ${program.visible === false ? 'opacity-60 grayscale-[0.2]' : ''}`}>
@@ -1376,10 +1490,10 @@ function ProgramCard({
 
       {open && (
         <CardContent className="flex flex-col gap-5">
-          {isGlobalCitizenClub ? (
+          {hasDedicatedLandingPage ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs font-semibold text-slate-400">
-                Global Citizen Club dùng thiết kế trang riêng — không dùng Mẫu hiển thị/Ảnh slider/Điểm nổi bật/Phương pháp/Kết quả đầu ra/Lộ trình học/Kỹ năng tích hợp. Chỉnh nội dung trang ở mục "Thiết kế trang Global Citizen Club" bên dưới.
+                {program.title || 'Chương trình này'} dùng thiết kế trang riêng — không dùng Mẫu hiển thị/Ảnh slider/Mô tả chi tiết/Điểm nổi bật/Phương pháp/Kết quả đầu ra/Lộ trình học/Kỹ năng tích hợp{isMettaSummer ? '/các mục kỹ năng bên dưới' : ''}. Chỉnh nội dung trang ở mục "Thiết kế trang {program.title || 'chương trình'}" bên dưới.
               </p>
             </div>
           ) : (
@@ -1470,7 +1584,7 @@ function ProgramCard({
           </EditorSection>
           )}
 
-          {!isGlobalCitizenClub && (
+          {!hasDedicatedLandingPage && (
           <div className="flex flex-col gap-1">
             <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
               {isSkillsTemplate ? 'Mô tả ngắn trên hero' : 'Mô tả chi tiết'}
@@ -1592,11 +1706,13 @@ function ProgramCard({
           </>
           )}
 
-          {isSkillsTemplate && (
+          {isSkillsTemplate && !hasDedicatedLandingPage && (
             <SummerContentEditor program={program} onChange={onChange} />
           )}
 
           {isGlobalCitizenClub && <GccPageDesignEditor />}
+
+          {isMettaSummer && <MettaPlusPageDesignEditor />}
         </CardContent>
       )}
     </Card>

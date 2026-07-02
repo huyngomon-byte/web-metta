@@ -11,7 +11,7 @@ import { cmsService } from '@/services/cmsService';
 import { usePages } from '@/hooks/useCms';
 import { formatDate, slugify } from '@/lib/utils';
 
-const HIDDEN_PAGE_IDS = new Set(['page-global-citizen-club']);
+const HIDDEN_PAGE_IDS = new Set(['page-global-citizen-club', 'page-metta-plus']);
 
 export default function CmsPagesPage() {
   const { pages: allPages, refresh } = usePages();

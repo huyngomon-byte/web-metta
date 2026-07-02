@@ -14,10 +14,8 @@ import {
   GraduationCap,
   Globe,
   Lightbulb,
-  MapPin,
   Mic2,
   Palette,
-  Phone,
   Play,
   Quote,
   Rocket,
@@ -28,10 +26,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { usePublicThemeSettings } from '@/hooks/usePublicCms';
 import { publicCmsService } from '@/services/publicCmsService';
 import { publicLeadService } from '@/services/publicLeadService';
-import { pages as seedPages, sections as seedSections, siteSettings as seedSettings } from '@/data/seed';
+import { pages as seedPages, sections as seedSections } from '@/data/seed';
 import type { MettaPlusPricingOffer, PageSection } from '@/types/cms';
 import { ChessPieceIcon } from '@/components/icons/ChessPieceIcon';
 import {
@@ -48,9 +45,7 @@ import {
 import { formatCurrency } from '@/lib/utils';
 
 const HEADER_LOGO = BRAND_LOGOS.onWhite;
-const FOOTER_LOGO = BRAND_LOGOS.onBlue;
 const HERO_IMAGE = '/brand/hero-classroom.png';
-const SLOGAN = 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai';
 const SUMMER_HERO_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
 const SUMMER_QR_IMAGE = '/brand/metta-summer-2026-qr.jpg';
 const SUMMER_PROGRAM = PUBLIC_PROGRAMS.find((program) => program.slug === 'metta-summer-2026');
@@ -215,7 +210,7 @@ function normalizePricingOffer(offer: MettaPlusPricingOffer): Required<MettaPlus
 }
 
 function scrollToForm() {
-  document.getElementById('metta-plus-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('lead-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function scrollToRoadmap() {
@@ -1112,48 +1107,6 @@ function SummerLandingRegistrationModal({ onClose, pricing }: { onClose: () => v
   );
 }
 
-function MiniFooter() {
-  const { settings, loading } = usePublicThemeSettings();
-  if (loading && !settings) return null;
-
-  const s = settings || seedSettings;
-  const hotline = s.hotline;
-  const address = s.address;
-  const fanpage = s.socials?.facebook;
-
-  return (
-    <footer className="bg-[#08244A] text-white">
-      <div className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6">
-        <div className="flex flex-col items-center gap-5 text-center">
-          <div className="flex items-center gap-3">
-            <img src={FOOTER_LOGO} alt="METTA Academy" className="h-[58px] w-auto max-w-[230px] object-contain sm:h-16" />
-          </div>
-          <p className="text-[14px] font-medium text-white/80">{s.footerText || SLOGAN}</p>
-          <div className="flex flex-col items-center gap-2 text-[14px] text-white/85 sm:flex-row sm:gap-6">
-            {hotline && (
-              <a href={`tel:${hotline.replace(/\s/g, '')}`} className="inline-flex items-center gap-2 hover:text-[#FFC83D]">
-                <Phone className="h-[18px] w-[18px]" /> {hotline}
-              </a>
-            )}
-            {address && (
-              <span className="inline-flex items-center gap-2">
-                <MapPin className="h-[18px] w-[18px]" /> {address}
-              </span>
-            )}
-          </div>
-          {fanpage && (
-            <a href={fanpage} target="_blank" rel="noreferrer" aria-label="Fanpage" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 transition hover:bg-[#F37021]">
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7h-2.54v-2.9h2.54v-2.2c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.87h2.77l-.44 2.9h-2.33v7c4.78-.75 8.44-4.9 8.44-9.9 0-5.53-4.5-10.02-10-10.02z" /></svg>
-            </a>
-          )}
-        </div>
-        <div className="mt-8 border-t border-white/10 pt-5 text-center text-[12.5px] text-white/55">
-          © {new Date().getFullYear()} METTA Academy. {SLOGAN}.
-        </div>
-      </div>
-    </footer>
-  );
-}
 
 export default function MettaPlusLanding() {
   const location = useLocation();
@@ -1236,7 +1189,7 @@ export default function MettaPlusLanding() {
     switch (section.type) {
       case 'Metta+ Hero':
         return (
-          <section id="top" className="relative">
+          <section id="top" className="relative pt-[72px]">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_12%,rgba(255,200,61,.26),transparent_28%),radial-gradient(circle_at_92%_10%,rgba(123,97,255,.16),transparent_30%),linear-gradient(180deg,#FFFFFF_0%,#FFF7EC_100%)]" />
             <div className="relative mx-auto grid max-w-[1180px] items-center gap-10 px-5 py-12 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:py-16">
               <div>
@@ -1536,7 +1489,7 @@ export default function MettaPlusLanding() {
       }
       case 'Metta+ Form':
         return (
-          <section id="metta-plus-form" className="relative bg-[#EAF5FF] px-5 py-14 sm:px-6 lg:py-18">
+          <section id="lead-form" className="relative bg-[#EAF5FF] px-5 py-14 sm:px-6 lg:py-18">
             <div className="absolute left-8 top-10 hidden rounded-[24px] bg-[#FFC83D] p-4 text-[#08244A] shadow-xl md:block">
               <Star className="h-8 w-8" />
             </div>
@@ -1575,20 +1528,7 @@ export default function MettaPlusLanding() {
   };
 
   return (
-    <div id="top" className="min-h-screen overflow-hidden bg-[#FFFDF8] font-inter text-[#08244A] antialiased">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-[#E8EEF7] bg-white/88 backdrop-blur-xl shadow-[0_10px_32px_-24px_rgba(8,36,74,.55)]">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3 sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5">
-            <img src={HEADER_LOGO} alt="METTA Academy" className="h-[52px] w-auto object-contain sm:h-[58px]" />
-          </a>
-          <button type="button" onClick={openRegistration} className="pulse-cta inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#F37021] px-5 text-[14px] font-extrabold text-white shadow-[0_16px_28px_-18px_rgba(243,112,33,.95)] transition hover:-translate-y-0.5 hover:bg-[#E85D12]">
-            {config.heroPrimaryCta}
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-      <div className="h-[77px] sm:h-[83px]" aria-hidden />
-
+    <div id="top" className="overflow-hidden bg-[#FFFDF8] font-inter text-[#08244A] antialiased">
       <main>
         {sections
           .filter(isMettaPlusSection)
@@ -1596,8 +1536,6 @@ export default function MettaPlusLanding() {
       </main>
 
       {registrationOpen && <SummerLandingRegistrationModal onClose={() => setRegistrationOpen(false)} pricing={pricing} />}
-
-      <MiniFooter />
     </div>
   );
 }
@@ -1606,18 +1544,9 @@ export default function MettaPlusLanding() {
 // trang load lại không bị "flash" nội dung seed cũ trước khi đè bằng dữ liệu mới.
 function MettaPlusSkeleton() {
   return (
-    <div className="min-h-screen overflow-hidden bg-[#FFFDF8] font-inter text-[#08244A] antialiased">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-[#E8EEF7] bg-white/88 backdrop-blur-xl shadow-[0_10px_32px_-24px_rgba(8,36,74,.55)]">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img src={HEADER_LOGO} alt="METTA Academy" className="h-[52px] w-auto object-contain sm:h-[58px]" />
-          </div>
-          <div className="h-11 w-40 animate-pulse rounded-full bg-orange-100" />
-        </div>
-      </header>
-      <div className="h-[77px] sm:h-[83px]" aria-hidden />
+    <div className="overflow-hidden bg-[#FFFDF8] font-inter text-[#08244A] antialiased">
       <main>
-        <section className="relative">
+        <section className="relative pt-[72px]">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_12%,rgba(255,200,61,.26),transparent_28%),radial-gradient(circle_at_92%_10%,rgba(123,97,255,.16),transparent_30%),linear-gradient(180deg,#FFFFFF_0%,#FFF7EC_100%)]" />
           <div className="relative mx-auto grid max-w-[1180px] items-center gap-10 px-5 py-12 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:py-16">
             <div className="space-y-5">

@@ -72,7 +72,6 @@ const PublicNewsPage = lazyWithRetry(() => import('@/pages/public/PublicNewsPage
 const PublicProgramDetailPage = lazyWithRetry(() => import('@/pages/public/PublicProgramDetailPage'));
 const PublicPageRouter = lazyWithRetry(() => import('@/pages/public/PublicPageRouter'));
 const PublicEbookLanding = lazyWithRetry(() => import('@/pages/public/PublicEbookLanding'));
-const MettaPlusLanding = lazyWithRetry(() => import('@/pages/public/MettaPlusLanding'));
 const PublicNotFoundPage = lazyWithRetry(() => import('@/pages/public/PublicNotFoundPage'));
 
 const AdminAuthLayout = lazyWithRetry(() => import('@/routes/AdminAuthLayout'));
@@ -129,15 +128,15 @@ export default function App() {
             <Route path="/p/landing-page-phonics" element={<PublicEbookLanding />} />
             <Route path="/p/ebook-mam-non" element={<PublicEbookLanding />} />
             <Route path="/lp/sach-tien-tieu-hoc" element={<PublicEbookLanding />} />
-            <Route path="/metta-summer" element={<MettaPlusLanding />} />
-            <Route path="/lp/metta-summer" element={<MettaPlusLanding />} />
-            <Route path="/p/metta-summer" element={<MettaPlusLanding />} />
+            <Route path="/metta-summer" element={<Navigate to="/programs/metta-summer-2026" replace />} />
+            <Route path="/lp/metta-summer" element={<Navigate to="/programs/metta-summer-2026" replace />} />
+            <Route path="/p/metta-summer" element={<Navigate to="/programs/metta-summer-2026" replace />} />
             <Route path="/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
             <Route path="/lp/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
             <Route path="/p/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
-            <Route path="/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
-            <Route path="/lp/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
-            <Route path="/p/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
+            <Route path="/metta-plus" element={<Navigate to="/programs/metta-summer-2026" replace />} />
+            <Route path="/lp/metta-plus" element={<Navigate to="/programs/metta-summer-2026" replace />} />
+            <Route path="/p/metta-plus" element={<Navigate to="/programs/metta-summer-2026" replace />} />
             <Route path="/p/:slug" element={<PublicPageRouter />} />
             <Route element={<PublicLayout />}>
               <Route path="/" element={<PublicHomePage />} />

@@ -1185,14 +1185,14 @@ const DEFAULT_METTA_PLUS_WEEKLY_PLAN_EXTRA: Required<MettaPlusWeeklyPlanExtra> =
   rows: SUMMER_DEFAULTS.weeklyPlan.map((row) => [...row]),
 };
 
-const DEFAULT_METTA_PLUS_PRICING: Required<MettaPlusPricingOffer> = {
+export const DEFAULT_METTA_PLUS_PRICING: Required<MettaPlusPricingOffer> = {
   originalPrice: 2499000,
   salePrice: 1999000,
   discountPercent: 20,
   currency: 'VND',
 };
 
-const DEFAULT_METTA_PLUS_DATA: MettaPlusData = {
+export const DEFAULT_METTA_PLUS_DATA: MettaPlusData = {
   heroBadge: 'METTA Summer 2026',
   headline: 'Mùa hè đa bộ môn để con khám phá và tỏa sáng',
   subHeadline: 'Chương trình hè 6 tuần cho trẻ 4–11 tuổi với Mỹ thuật, Cờ vua, Thanh nhạc, Nhảy & Múa.',
@@ -1540,7 +1540,7 @@ type MettaPlusPassExtra = { passCardTitle?: string; passCardMeta?: string; passI
 type MettaPlusFormExtra = { highlights?: string[] };
 type MettaPlusVideoExtra = { videos?: MettaPlusVideoItem[]; testimonials?: MettaPlusTestimonial[] };
 
-function MettaPlusHeroSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusHeroSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<MettaPlusHeroExtra>(section.extraData, {
     badge: 'METTA Summer 2026',
     tags: [],
@@ -1579,7 +1579,7 @@ function MettaPlusHeroSectionEditor({ section, onChange }: { section: PageSectio
   );
 }
 
-function MettaPlusCardsSectionEditor({
+export function MettaPlusCardsSectionEditor({
   section,
   label,
   fallback,
@@ -1627,7 +1627,7 @@ function MettaPlusSkillsEditor({ skills, onChange }: { skills: MettaPlusSkill[];
   );
 }
 
-function MettaPlusSkillsSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusSkillsSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<MettaPlusSkillsExtra>(section.extraData, {
     skills: DEFAULT_METTA_PLUS_DATA.skills,
   });
@@ -1706,7 +1706,7 @@ function MettaPlusTestimonialsEditor({ testimonials, onChange }: { testimonials:
   );
 }
 
-function MettaPlusVideoSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusVideoSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<MettaPlusVideoExtra>(section.extraData, {
     videos: DEFAULT_METTA_PLUS_DATA.videos,
     testimonials: DEFAULT_METTA_PLUS_DATA.testimonials,
@@ -1726,7 +1726,7 @@ function MettaPlusVideoSectionEditor({ section, onChange }: { section: PageSecti
   );
 }
 
-function MettaPlusPassSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusPassSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<MettaPlusPassExtra>(section.extraData, {
     passCardTitle: DEFAULT_METTA_PLUS_DATA.passCardTitle,
     passCardMeta: DEFAULT_METTA_PLUS_DATA.passCardMeta,
@@ -1748,7 +1748,7 @@ function MettaPlusPassSectionEditor({ section, onChange }: { section: PageSectio
   );
 }
 
-function MettaPlusFormSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusFormSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const extra = parseObj<MettaPlusFormExtra>(section.extraData, { highlights: [] });
   const syncExtra = (patch: Partial<MettaPlusFormExtra>) => onChange({ extraData: JSON.stringify({ ...extra, ...patch }) });
   return (
@@ -1764,7 +1764,7 @@ function MettaPlusFormSectionEditor({ section, onChange }: { section: PageSectio
   );
 }
 
-function MettaPlusWeeklyPlanSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+export function MettaPlusWeeklyPlanSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
   const parsed = parseObj<MettaPlusWeeklyPlanExtra>(section.extraData, DEFAULT_METTA_PLUS_WEEKLY_PLAN_EXTRA);
   const plan = normalizeMettaPlusWeeklyPlan(parsed);
   const syncExtra = (patch: Partial<MettaPlusWeeklyPlanExtra>) => {

@@ -68,7 +68,13 @@ export default function PublicPageRouter() {
   }
 
   if (routeKind === 'ebook') return <PublicEbookLanding />;
-  if (routeKind === 'metta-plus') return <MettaPlusLanding />;
+  if (routeKind === 'metta-plus') {
+    return (
+      <PublicLayout>
+        <MettaPlusLanding />
+      </PublicLayout>
+    );
+  }
   if (routeKind === 'not-found') {
     return (
       <PublicLayout>

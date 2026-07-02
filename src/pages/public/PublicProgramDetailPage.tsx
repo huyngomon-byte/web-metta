@@ -3,6 +3,7 @@ import { memo, useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { PublicLeadForm } from '@/components/public/PublicLeadForm';
 import EnglishClubLanding from '@/pages/public/EnglishClubLanding';
+import MettaPlusLanding from '@/pages/public/MettaPlusLanding';
 import {
   DEFAULT_DEAL_CURRENCY,
   PUBLIC_PROGRAMS,
@@ -31,6 +32,17 @@ export default function PublicProgramDetailPage() {
     : slug === 'phonics'
       ? 'metta-on-phonics'
       : slug;
+
+  // These two programs render fully custom pages that read their own
+  // content directly (not via the ProgramCms record), so they must stay
+  // reachable regardless of the record's `visible` flag — matching how
+  // their old standalone routes worked before folding into /programs/:slug.
+  if (normalizedSlug === 'global-citizen-club') {
+    return <EnglishClubLanding />;
+  }
+  if (normalizedSlug === 'metta-summer-2026') {
+    return <MettaPlusLanding />;
+  }
 
   function scrollToLeadForm() {
     const form = document.getElementById('lead-form');
@@ -67,10 +79,6 @@ export default function PublicProgramDetailPage() {
     : undefined);
 
   if (!program) return <Navigate to="/" replace />;
-
-  if (program.slug === 'global-citizen-club') {
-    return <EnglishClubLanding />;
-  }
 
   if (programTemplateOf(program) === 'skills') {
     return <SummerProgramPage program={program} onCtaClick={scrollToLeadForm} />;
