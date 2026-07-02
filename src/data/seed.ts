@@ -409,7 +409,8 @@ export const pages: CmsPage[] = [
   { id: 'page-phonics', title: 'Landing Page Phonics', slug: 'landing-page-phonics', metaTitle: 'Phonics METTA', metaDescription: 'Chương trình phát âm và ghép âm.', status: 'published', createdAt: now, updatedAt: now },
   { id: 'page-ebook', title: 'Landing Page Ebook', slug: 'landing-page-ebook', metaTitle: 'Ebook học tiếng Anh', metaDescription: 'Tải ebook mi�&n phí.', status: 'draft', createdAt: now, updatedAt: now }
   ,
-  { id: 'page-metta-plus', title: 'METTA Summer 2026', slug: 'metta-summer', metaTitle: 'METTA Summer 2026 | Landing Page METTA Academy', metaDescription: 'Landing page dang ky METTA Summer 2026 cho tre 4-11 tuoi voi My thuat, Co vua, Thanh nhac, Nhay va Mua.', status: 'published', createdAt: now, updatedAt: now }
+  { id: 'page-metta-plus', title: 'METTA Summer 2026', slug: 'metta-summer', metaTitle: 'METTA Summer 2026 | Landing Page METTA Academy', metaDescription: 'Landing page dang ky METTA Summer 2026 cho tre 4-11 tuoi voi My thuat, Co vua, Thanh nhac, Nhay va Mua.', status: 'published', createdAt: now, updatedAt: now },
+  { id: 'page-global-citizen-club', title: 'Global Citizen Club', slug: 'clb-tieng-anh', metaTitle: 'Global Citizen Club | METTA Academy', metaDescription: 'Global Citizen Club tại METTA: CLB tiếng Anh dự án với 100% giáo viên nước ngoài, 8 buổi, 1.5h/buổi, showcase cuối khóa.', status: 'published', createdAt: now, updatedAt: now }
 ];
 
 export const sections: PageSection[] = [
@@ -649,6 +650,88 @@ export const sections: PageSection[] = [
     buttonText: 'Đăng ký tư vấn',
     formId: 'metta-summer-2026-landing',
     extraData: JSON.stringify({ highlights: ['Tư vấn lớp hè theo tuổi', 'Gửi lịch học chi tiết', 'Hỗ trợ đăng ký và thanh toán QR'] }),
+  },
+  /* ── Global Citizen Club (CLB tiếng Anh) ── */
+  {
+    id: 'sec-gcc-hero', pageId: 'page-global-citizen-club', type: 'GCC Hero', order: 1, visible: true, createdAt: now, updatedAt: now,
+    title: 'Global Citizen Club',
+    subtitle: 'Học tiếng Anh qua trải nghiệm thế giới',
+    description: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
+    buttonText: 'Đăng ký trải nghiệm miễn phí',
+    button2Text: 'Xem hoạt động của con',
+    extraData: JSON.stringify({ kicker: 'English Project Club', badges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'] }),
+  },
+  {
+    id: 'sec-gcc-hooks', pageId: 'page-global-citizen-club', type: 'GCC Hooks', order: 2, visible: true, createdAt: now, updatedAt: now,
+    title: 'Ba mẹ nhận ngay 2 quyền lợi miễn phí',
+    extraData: JSON.stringify({
+      items: [
+        { title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí', cta: 'Đăng ký test miễn phí' },
+        { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử' },
+      ],
+    }),
+  },
+  {
+    id: 'sec-gcc-problems', pageId: 'page-global-citizen-club', type: 'GCC Problems', order: 3, visible: true, createdAt: now, updatedAt: now,
+    title: 'Có phải ba mẹ đang muốn con...',
+    extraData: JSON.stringify({
+      items: [
+        'Dám nói tiếng Anh tự tin hơn',
+        'Không còn học tiếng Anh khô khan',
+        'Biết trình bày ý tưởng rõ ràng',
+        'Có môi trường luyện nói với giáo viên nước ngoài',
+      ],
+    }),
+  },
+  {
+    id: 'sec-gcc-why-club', pageId: 'page-global-citizen-club', type: 'GCC Why Club', order: 4, visible: true, createdAt: now, updatedAt: now,
+    title: 'Tại sao nên chọn Global Citizen Club?',
+    extraData: JSON.stringify({
+      columns: [
+        { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
+        { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
+        { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
+        { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
+      ],
+    }),
+  },
+  {
+    id: 'sec-gcc-quick-info', pageId: 'page-global-citizen-club', type: 'GCC Quick Info', order: 5, visible: true, createdAt: now, updatedAt: now,
+    title: 'Bảng thông tin nhanh',
+    extraData: JSON.stringify({ items: ['8 buổi học', '1.5 giờ/buổi', '100% giáo viên nước ngoài', 'Lớp nhỏ 10-15 học sinh', 'Có Showcase cuối khóa'] }),
+  },
+  {
+    id: 'sec-gcc-ages', pageId: 'page-global-citizen-club', type: 'GCC Ages', order: 6, visible: true, createdAt: now, updatedAt: now,
+    title: 'Global Citizen Club dành cho ai?',
+    subtitle: '3 độ tuổi, mỗi con một lộ trình vừa sức.',
+    extraData: JSON.stringify({
+      cards: [
+        { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+        { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+        { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'] },
+      ],
+    }),
+  },
+  {
+    id: 'sec-gcc-activities', pageId: 'page-global-citizen-club', type: 'GCC Activities', order: 7, visible: true, createdAt: now, updatedAt: now,
+    title: 'Hoạt động tại lớp & tại nhà',
+    extraData: JSON.stringify({
+      classTitle: 'Hoạt động tại lớp',
+      classDesc: 'Con học qua trải nghiệm, không chỉ ngồi nghe.',
+      classCenter: 'Tương tác trong lớp học',
+      classItems: ['Làm dự án', 'Thảo luận nhóm', 'Tranh biện', 'VR Fieldtrip', 'Đóng vai', 'Học hợp tác'],
+      homeTitle: 'Hoạt động tại nhà',
+      homeDesc: 'Con tiếp tục hoàn thiện sản phẩm sau giờ học.',
+      homeCenter: 'Hoạt động tại nhà',
+      homeItems: ['Hoàn thiện sản phẩm', 'Thiết kế', 'Recording', 'Viết cảm nhận', 'Luyện thuyết trình', 'Ảnh & video sản phẩm'],
+    }),
+  },
+  {
+    id: 'sec-gcc-form', pageId: 'page-global-citizen-club', type: 'GCC Form', order: 8, visible: true, createdAt: now, updatedAt: now,
+    title: 'Đăng ký trải nghiệm miễn phí',
+    subtitle: 'METTA sẽ liên hệ tư vấn lớp phù hợp cho bé.',
+    formId: 'global-citizen-club-landing',
+    extraData: JSON.stringify({ hotline: '0940 446 661', address: 'METTA Hà Đông', footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai' }),
   },
 ];
 

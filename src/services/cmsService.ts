@@ -415,6 +415,25 @@ function hasMettaPlusLanding(items: PageSection[]) {
   return items.some((section) => METTA_PLUS_SPLIT_TYPES.has(section.type));
 }
 
+const GCC_SPLIT_TYPES = new Set([
+  'GCC Hero',
+  'GCC Hooks',
+  'GCC Problems',
+  'GCC Why Club',
+  'GCC Quick Info',
+  'GCC Ages',
+  'GCC Activities',
+  'GCC Form',
+]);
+
+function hasGccLanding(items: PageSection[]) {
+  return items.some((section) => GCC_SPLIT_TYPES.has(section.type));
+}
+
+function shouldUseGccFallback(pageId: string, items: PageSection[]) {
+  return pageId === 'page-global-citizen-club' && !hasGccLanding(items);
+}
+
 const LEGACY_METTA_PLUS_COPY = /(?:METTA\+ PASS|Metta\+ Pass|STEM Robotics|Metta Passport|metta-plus-pass|4[-–]15|Passport ready|Con nhận được gì tại Metta\+|Hành trình Metta\+|Vì sao phụ huynh chọn Metta\+|Summer Club)/i;
 
 function mettaPlusSearchText(items: PageSection[]) {
@@ -824,6 +843,7 @@ export const cmsService = {
       if (pageId === 'page-phonics' && !hasEbookLanding(nextRemote)) nextRemote = fallbackSectionsForPage(pageId);
       if (shouldUseMettaPlusFallback(pageId, nextRemote)) nextRemote = fallbackSectionsForPage(pageId);
       else if (pageId === 'page-metta-plus') nextRemote = ensureMettaPlusDefaultSections(nextRemote);
+      if (shouldUseGccFallback(pageId, nextRemote)) nextRemote = fallbackSectionsForPage(pageId);
       const otherSections = store.sections.filter((section) => section.pageId !== pageId);
       store.sections = [...otherSections, ...nextRemote];
       persistCMS();
@@ -841,6 +861,13 @@ export const cmsService = {
       return delay(fallback);
     }
     if (pageId === 'page-metta-plus') return delay(ensureMettaPlusDefaultSections(mergedLocal));
+    if (shouldUseGccFallback(pageId, mergedLocal)) {
+      const fallback = fallbackSectionsForPage(pageId);
+      const otherSections = store.sections.filter((section) => section.pageId !== pageId);
+      store.sections = [...otherSections, ...fallback];
+      persistCMS();
+      return delay(fallback);
+    }
     return delay(mergedLocal);
   },
 
@@ -854,6 +881,9 @@ export const cmsService = {
       return fallbackSectionsForPage(pageId).filter((section) => section.visible);
     }
     if (shouldUseMettaPlusFallback(pageId, visible)) {
+      return fallbackSectionsForPage(pageId).filter((section) => section.visible);
+    }
+    if (shouldUseGccFallback(pageId, visible)) {
       return fallbackSectionsForPage(pageId).filter((section) => section.visible);
     }
     if (visible.length) return visible;

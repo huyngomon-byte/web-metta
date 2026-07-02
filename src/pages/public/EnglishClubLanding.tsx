@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -25,7 +25,209 @@ import {
 } from 'lucide-react';
 import { BRAND_LOGOS, DEFAULT_DEAL_CURRENCY, leadStatuses } from '@/lib/constants';
 import { publicLeadService } from '@/services/publicLeadService';
-import { DEFAULT_ENGLISH_CLUB_CONTENT, englishClubContentService, type EnglishClubContent } from '@/services/englishClubContentService';
+import { publicCmsService } from '@/services/publicCmsService';
+import { pages as seedPages, sections as seedSections } from '@/data/seed';
+import type { PageSection } from '@/types/cms';
+
+const GCC_PAGE_SLUG = 'clb-tieng-anh';
+const GCC_PAGE_FALLBACK_ID = 'page-global-citizen-club';
+const GCC_SECTION_TYPES = [
+  'GCC Hero', 'GCC Hooks', 'GCC Problems', 'GCC Why Club', 'GCC Quick Info', 'GCC Ages', 'GCC Activities', 'GCC Form',
+] as const;
+
+type GccSectionType = typeof GCC_SECTION_TYPES[number];
+
+function isGccSectionType(type: PageSection['type']): type is GccSectionType {
+  return (GCC_SECTION_TYPES as readonly string[]).includes(type);
+}
+
+function fallbackGccSections() {
+  return seedSections
+    .filter((section) => section.pageId === GCC_PAGE_FALLBACK_ID && section.visible && isGccSectionType(section.type))
+    .sort((a, b) => a.order - b.order);
+}
+
+function parseObj<T extends object>(json: string | undefined, fallback: T): T {
+  if (!json) return fallback;
+  try {
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...fallback, ...parsed } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+type EnglishClubWhyClubColumn = { title: string; points: string[] };
+type EnglishClubAgeCard = { level: string; grade: string; blurb: string; tracks: string[] };
+
+type EnglishClubContent = {
+  heroKicker: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroDesc: string;
+  heroCtaPrimary: string;
+  heroCtaSecondary: string;
+  heroBadges: string[];
+  hookSectionTitle: string;
+  hook1Title: string;
+  hook1Cta: string;
+  hook2Title: string;
+  hook2Cta: string;
+  problemsSectionTitle: string;
+  problems: string[];
+  whyClubSectionTitle: string;
+  whyClub: EnglishClubWhyClubColumn[];
+  quickInfo: string[];
+  agesSectionTitle: string;
+  agesSectionDesc: string;
+  ageCards: EnglishClubAgeCard[];
+  classActivitiesTitle: string;
+  classActivitiesDesc: string;
+  classActivitiesCenter: string;
+  classActivities: string[];
+  homeActivitiesTitle: string;
+  homeActivitiesDesc: string;
+  homeActivitiesCenter: string;
+  homeActivities: string[];
+  formTitle: string;
+  formDesc: string;
+  hotline: string;
+  address: string;
+  footerTagline: string;
+};
+
+const DEFAULT_ENGLISH_CLUB_CONTENT: EnglishClubContent = {
+  heroKicker: 'English Project Club',
+  heroTitle: 'Global Citizen Club',
+  heroSubtitle: 'Học tiếng Anh qua trải nghiệm thế giới',
+  heroDesc: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
+  heroCtaPrimary: 'Đăng ký trải nghiệm miễn phí',
+  heroCtaSecondary: 'Xem hoạt động của con',
+  heroBadges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'],
+  hookSectionTitle: 'Ba mẹ nhận ngay 2 quyền lợi miễn phí',
+  hook1Title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí',
+  hook1Cta: 'Đăng ký test miễn phí',
+  hook2Title: '2 buổi tham gia CLB tiếng Anh miễn phí',
+  hook2Cta: 'Giữ chỗ học thử',
+  problemsSectionTitle: 'Có phải ba mẹ đang muốn con...',
+  problems: [
+    'Dám nói tiếng Anh tự tin hơn',
+    'Không còn học tiếng Anh khô khan',
+    'Biết trình bày ý tưởng rõ ràng',
+    'Có môi trường luyện nói với giáo viên nước ngoài',
+  ],
+  whyClubSectionTitle: 'Tại sao nên chọn Global Citizen Club?',
+  whyClub: [
+    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
+    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
+    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
+    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
+  ],
+  quickInfo: ['8 buổi học', '1.5 giờ/buổi', '100% giáo viên nước ngoài', 'Lớp nhỏ 10-15 học sinh', 'Có Showcase cuối khóa'],
+  agesSectionTitle: 'Global Citizen Club dành cho ai?',
+  agesSectionDesc: '3 độ tuổi, mỗi con một lộ trình vừa sức.',
+  ageCards: [
+    { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+    { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+    { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'] },
+  ],
+  classActivitiesTitle: 'Hoạt động tại lớp',
+  classActivitiesDesc: 'Con học qua trải nghiệm, không chỉ ngồi nghe.',
+  classActivitiesCenter: 'Tương tác trong lớp học',
+  classActivities: ['Làm dự án', 'Thảo luận nhóm', 'Tranh biện', 'VR Fieldtrip', 'Đóng vai', 'Học hợp tác'],
+  homeActivitiesTitle: 'Hoạt động tại nhà',
+  homeActivitiesDesc: 'Con tiếp tục hoàn thiện sản phẩm sau giờ học.',
+  homeActivitiesCenter: 'Hoạt động tại nhà',
+  homeActivities: ['Hoàn thiện sản phẩm', 'Thiết kế', 'Recording', 'Viết cảm nhận', 'Luyện thuyết trình', 'Ảnh & video sản phẩm'],
+  formTitle: 'Đăng ký trải nghiệm miễn phí',
+  formDesc: 'METTA sẽ liên hệ tư vấn lớp phù hợp cho bé.',
+  hotline: '0940 446 661',
+  address: 'METTA Hà Đông',
+  footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai',
+};
+
+function buildGccContent(sections: PageSection[]): EnglishClubContent {
+  const content: EnglishClubContent = { ...DEFAULT_ENGLISH_CLUB_CONTENT };
+
+  sections.forEach((section) => {
+    switch (section.type) {
+      case 'GCC Hero': {
+        const extra = parseObj(section.extraData, { kicker: content.heroKicker, badges: content.heroBadges });
+        content.heroKicker = extra.kicker ?? content.heroKicker;
+        if (extra.badges?.length === 3) content.heroBadges = extra.badges;
+        content.heroTitle = section.title || content.heroTitle;
+        content.heroSubtitle = section.subtitle ?? content.heroSubtitle;
+        content.heroDesc = section.description ?? content.heroDesc;
+        content.heroCtaPrimary = section.buttonText || content.heroCtaPrimary;
+        content.heroCtaSecondary = section.button2Text || content.heroCtaSecondary;
+        break;
+      }
+      case 'GCC Hooks': {
+        const extra = parseObj<{ items?: { title: string; cta: string }[] }>(section.extraData, {});
+        content.hookSectionTitle = section.title || content.hookSectionTitle;
+        if (extra.items?.length === 2) {
+          content.hook1Title = extra.items[0].title || content.hook1Title;
+          content.hook1Cta = extra.items[0].cta || content.hook1Cta;
+          content.hook2Title = extra.items[1].title || content.hook2Title;
+          content.hook2Cta = extra.items[1].cta || content.hook2Cta;
+        }
+        break;
+      }
+      case 'GCC Problems': {
+        const extra = parseObj<{ items?: string[] }>(section.extraData, {});
+        content.problemsSectionTitle = section.title || content.problemsSectionTitle;
+        if (extra.items?.length === 4) content.problems = extra.items;
+        break;
+      }
+      case 'GCC Why Club': {
+        const extra = parseObj<{ columns?: EnglishClubWhyClubColumn[] }>(section.extraData, {});
+        content.whyClubSectionTitle = section.title || content.whyClubSectionTitle;
+        if (extra.columns?.length === 4) content.whyClub = extra.columns;
+        break;
+      }
+      case 'GCC Quick Info': {
+        const extra = parseObj<{ items?: string[] }>(section.extraData, {});
+        if (extra.items?.length === 5) content.quickInfo = extra.items;
+        break;
+      }
+      case 'GCC Ages': {
+        const extra = parseObj<{ cards?: EnglishClubAgeCard[] }>(section.extraData, {});
+        content.agesSectionTitle = section.title || content.agesSectionTitle;
+        content.agesSectionDesc = section.subtitle ?? content.agesSectionDesc;
+        if (extra.cards?.length === 3) content.ageCards = extra.cards;
+        break;
+      }
+      case 'GCC Activities': {
+        const extra = parseObj<{
+          classTitle?: string; classDesc?: string; classCenter?: string; classItems?: string[];
+          homeTitle?: string; homeDesc?: string; homeCenter?: string; homeItems?: string[];
+        }>(section.extraData, {});
+        content.classActivitiesTitle = extra.classTitle || content.classActivitiesTitle;
+        content.classActivitiesDesc = extra.classDesc || content.classActivitiesDesc;
+        content.classActivitiesCenter = extra.classCenter || content.classActivitiesCenter;
+        if (extra.classItems?.length === 6) content.classActivities = extra.classItems;
+        content.homeActivitiesTitle = extra.homeTitle || content.homeActivitiesTitle;
+        content.homeActivitiesDesc = extra.homeDesc || content.homeActivitiesDesc;
+        content.homeActivitiesCenter = extra.homeCenter || content.homeActivitiesCenter;
+        if (extra.homeItems?.length === 6) content.homeActivities = extra.homeItems;
+        break;
+      }
+      case 'GCC Form': {
+        const extra = parseObj<{ hotline?: string; address?: string; footerTagline?: string }>(section.extraData, {});
+        content.formTitle = section.title || content.formTitle;
+        content.formDesc = section.subtitle ?? content.formDesc;
+        content.hotline = extra.hotline || content.hotline;
+        content.address = extra.address || content.address;
+        content.footerTagline = extra.footerTagline || content.footerTagline;
+        break;
+      }
+      default:
+        break;
+    }
+  });
+
+  return content;
+}
 
 const HERO_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
 const BRAND_WORKSHOP_IMAGE = '/brand/workshop-kids.jpg';
@@ -363,14 +565,27 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
 
 export default function EnglishClubLanding() {
   const [selectedOffer, setSelectedOffer] = useState<string>(OFFERS.test);
-  const [content, setContent] = useState<EnglishClubContent>(DEFAULT_ENGLISH_CLUB_CONTENT);
+  const [sections, setSections] = useState<PageSection[] | null>(null);
+  const content = useMemo(() => buildGccContent(sections ?? fallbackGccSections()), [sections]);
 
   useEffect(() => {
-    let cancelled = false;
-    englishClubContentService.get().then((data) => {
-      if (!cancelled) setContent(data);
+    let active = true;
+    async function load() {
+      const page = await publicCmsService.getPageBySlug(GCC_PAGE_SLUG)
+        || await publicCmsService.getPage(GCC_PAGE_FALLBACK_ID)
+        || seedPages.find((item) => item.id === GCC_PAGE_FALLBACK_ID);
+      if (!page) {
+        if (active) setSections(fallbackGccSections());
+        return;
+      }
+      const items = await publicCmsService.getVisibleSections(page.id);
+      const split = items.filter((item) => isGccSectionType(item.type)).sort((a, b) => a.order - b.order);
+      if (active) setSections(split.length ? split : fallbackGccSections());
+    }
+    load().catch(() => {
+      if (active) setSections(fallbackGccSections());
     });
-    return () => { cancelled = true; };
+    return () => { active = false; };
   }, []);
 
   const scrollTo = (id: string, offer?: string) => {

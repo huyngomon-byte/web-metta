@@ -369,6 +369,25 @@ function shouldUseMettaPlusFallback(pageId: string, items: PageSection[]) {
   return pageId === 'page-metta-plus' && (!hasMettaPlusLanding(items) || isLegacyMettaPlusLanding(items));
 }
 
+const GCC_SPLIT_TYPES = new Set([
+  'GCC Hero',
+  'GCC Hooks',
+  'GCC Problems',
+  'GCC Why Club',
+  'GCC Quick Info',
+  'GCC Ages',
+  'GCC Activities',
+  'GCC Form',
+]);
+
+function hasGccLanding(items: PageSection[]) {
+  return items.some((section) => GCC_SPLIT_TYPES.has(section.type));
+}
+
+function shouldUseGccFallback(pageId: string, items: PageSection[]) {
+  return pageId === 'page-global-citizen-club' && !hasGccLanding(items);
+}
+
 function fallbackSectionsForPage(pageId: string, sections = PUBLIC_SECTIONS) {
   return sortSections(sections.filter((section) => section.pageId === pageId));
 }
@@ -404,6 +423,7 @@ function sectionsForPage(pageId: string, sections = PUBLIC_SECTIONS) {
   if (pageId === 'page-phonics' && !hasEbookLanding(local)) return fallbackSectionsForPage(pageId);
   if (shouldUseMettaPlusFallback(pageId, local)) return fallbackSectionsForPage(pageId);
   if (pageId === 'page-metta-plus') return ensureMettaPlusDefaultSections(local);
+  if (shouldUseGccFallback(pageId, local)) return fallbackSectionsForPage(pageId);
   return pageId === 'page-home' ? ensureFacilitiesSection(local) : local;
 }
 

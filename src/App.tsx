@@ -87,7 +87,6 @@ const ThemeSettingsPage = lazyWithRetry(() => import('@/pages/ThemeSettingsPage'
 const ProgramsCmsPage = lazyWithRetry(() => import('@/pages/ProgramsCmsPage'));
 const HeaderMenuPage = lazyWithRetry(() => import('@/pages/HeaderMenuPage'));
 const FooterPage = lazyWithRetry(() => import('@/pages/FooterPage'));
-const EnglishClubCmsPage = lazyWithRetry(() => import('@/pages/EnglishClubCmsPage'));
 const LegalPagesPage = lazyWithRetry(() => import('@/pages/LegalPagesPage'));
 const BlogAdminPage = lazyWithRetry(() => import('@/pages/BlogAdminPage'));
 const MediaLibraryPage = lazyWithRetry(() => import('@/pages/MediaLibraryPage'));
@@ -164,7 +163,6 @@ export default function App() {
                   <Route path="/cms/programs" element={<ProgramsCmsPage />} />
                   <Route path="/cms/header-menu" element={<HeaderMenuPage />} />
                   <Route path="/cms/footer" element={<FooterPage />} />
-                  <Route path="/cms/global-citizen-club" element={<EnglishClubCmsPage />} />
                   <Route path="/cms/legal" element={<LegalPagesPage />} />
                   <Route path="/cms/blog" element={<BlogAdminPage />} />
                   <Route path="/media" element={<MediaLibraryPage />} />

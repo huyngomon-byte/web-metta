@@ -28,7 +28,15 @@ export type BlockType =
   | 'Metta+ Reasons'
   | 'Metta+ Video'
   | 'Metta+ Form'
-  | 'Metta+ Landing';
+  | 'Metta+ Landing'
+  | 'GCC Hero'
+  | 'GCC Hooks'
+  | 'GCC Problems'
+  | 'GCC Why Club'
+  | 'GCC Quick Info'
+  | 'GCC Ages'
+  | 'GCC Activities'
+  | 'GCC Form';
 
 export interface HighlightCard {
   icon: string;        // Lucide icon name, e.g. "Music", "BookOpen"

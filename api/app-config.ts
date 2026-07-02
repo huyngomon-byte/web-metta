@@ -1142,32 +1142,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    if (req.method === 'GET' && id === 'englishClubLanding') {
-      res.setHeader?.('Cache-Control', PUBLIC_CMS_CACHE_HEADER);
-      const snap = await adminDb().collection('appConfig').doc('englishClubLandingContent').get().catch((error) => {
-        console.warn('[EnglishClubLanding] Firestore read failed:', error);
-        return null;
-      });
-      const content = snap?.exists ? (snap.data()?.content ?? null) : null;
-      return res.status(200).json({ id: 'englishClubLanding', content });
-    }
-
-    if ((req.method === 'PUT' || req.method === 'PATCH') && id === 'englishClubLanding') {
-      const user = await requireActiveUser(req);
-      if (!canManageCms(user)) throw new Error('Only CMS users can edit this landing page');
-      const content = req.body?.content;
-      if (!content || typeof content !== 'object' || Array.isArray(content)) {
-        return res.status(400).json({ error: 'Missing content object' });
-      }
-      await adminDb().collection('appConfig').doc('englishClubLandingContent').set({
-        content,
-        updatedAt: new Date().toISOString(),
-        updatedBy: user.email || user.id,
-      }, { merge: true });
-      res.setHeader?.('Cache-Control', PUBLIC_CMS_NO_STORE_HEADER);
-      return res.status(200).json({ id: 'englishClubLanding', ok: true });
-    }
-
     if (req.method === 'GET' && id === 'sitemap') {
       return sendSitemap(req as Parameters<typeof sendSitemap>[0], res);
     }

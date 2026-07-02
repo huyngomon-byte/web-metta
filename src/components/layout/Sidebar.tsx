@@ -18,7 +18,6 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   UserPlus,
   WalletCards,
   X,
@@ -55,7 +54,6 @@ const websiteItems = [
   { label: 'Blog / Tin tức', path: '/cms/blog', icon: Newspaper },
   { label: 'Footer', path: '/cms/footer', icon: PanelBottom },
   { label: 'Trang pháp lý', path: '/cms/legal', icon: FileText },
-  { label: 'LP: Global Citizen Club', path: '/cms/global-citizen-club', icon: Sparkles },
   { label: 'Media Library', path: '/media', icon: Image },
 ];
 

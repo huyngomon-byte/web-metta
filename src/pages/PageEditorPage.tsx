@@ -49,6 +49,7 @@ const BLOCK_TYPES: BlockType[] = [
   'Ebook Hero', 'Ebook Skills', 'Ebook Why',
   'Metta+ Hero', 'Metta+ Skills', 'Metta+ Benefits', 'Metta+ Age Clubs', 'Metta+ Pass',
   'Metta+ Journey', 'Metta+ Weekly Plan', 'Metta+ Reasons', 'Metta+ Video', 'Metta+ Form',
+  'GCC Hero', 'GCC Hooks', 'GCC Problems', 'GCC Why Club', 'GCC Quick Info', 'GCC Ages', 'GCC Activities', 'GCC Form',
 ];
 
 /* ── ImageUploader (full-size – dùng cho Hero, About) ───────────────── */
@@ -1775,6 +1776,269 @@ function MettaPlusWeeklyPlanSectionEditor({ section, onChange }: { section: Page
   );
 }
 
+type GccHeroExtra = { kicker: string; badges: string[] };
+const DEFAULT_GCC_HERO_EXTRA: GccHeroExtra = {
+  kicker: 'English Project Club',
+  badges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'],
+};
+function GccHeroSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccHeroExtra>(section.extraData, DEFAULT_GCC_HERO_EXTRA);
+  const badges = extra.badges?.length === 3 ? extra.badges : DEFAULT_GCC_HERO_EXTRA.badges;
+  const syncExtra = (patch: Partial<GccHeroExtra>) => onChange({ extraData: JSON.stringify({ ...extra, ...patch }) });
+  return (
+    <>
+      <div className="grid gap-3 md:grid-cols-2">
+        <FieldCol><Label>Nhãn nhỏ (kicker)</Label><Input value={extra.kicker || ''} onChange={(e) => syncExtra({ kicker: e.target.value })} /></FieldCol>
+        <FieldCol><Label>Tiêu đề chính *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      </div>
+      <FieldCol><Label>Tiêu đề phụ (màu cam)</Label><Input value={section.subtitle || ''} onChange={(e) => onChange({ subtitle: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Mô tả ngắn</Label><Textarea value={section.description || ''} onChange={(e) => onChange({ description: e.target.value })} className="h-20" /></FieldCol>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <FieldCol><Label>Nút CTA chính</Label><Input value={section.buttonText || ''} onChange={(e) => onChange({ buttonText: e.target.value })} /></FieldCol>
+        <FieldCol><Label>Nút CTA phụ</Label><Input value={section.button2Text || ''} onChange={(e) => onChange({ button2Text: e.target.value })} /></FieldCol>
+      </div>
+      <FieldCol span2>
+        <Label>3 badge dưới nút</Label>
+        <div className="grid gap-2 md:grid-cols-3">
+          {badges.map((badge, i) => (
+            <Input key={i} value={badge} onChange={(e) => syncExtra({ badges: badges.map((x, idx) => (idx === i ? e.target.value : x)) })} />
+          ))}
+        </div>
+      </FieldCol>
+    </>
+  );
+}
+
+type GccHooksItem = { title: string; cta: string };
+type GccHooksExtra = { items: GccHooksItem[] };
+const DEFAULT_GCC_HOOKS_EXTRA: GccHooksExtra = {
+  items: [
+    { title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí', cta: 'Đăng ký test miễn phí' },
+    { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử' },
+  ],
+};
+function GccHooksSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccHooksExtra>(section.extraData, DEFAULT_GCC_HOOKS_EXTRA);
+  const items = extra.items?.length === 2 ? extra.items : DEFAULT_GCC_HOOKS_EXTRA.items;
+  const updateItem = (i: number, patch: Partial<GccHooksItem>) => onChange({
+    extraData: JSON.stringify({ items: items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)) }),
+  });
+  return (
+    <>
+      <FieldCol span2><Label>Tiêu đề section *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <div className="grid gap-3 md:grid-cols-2">
+        {items.map((item, i) => (
+          <div key={i} className="rounded-xl border border-slate-200 p-3">
+            <Label>{`Quyền lợi ${i + 1} — tiêu đề`}</Label>
+            <Textarea value={item.title} onChange={(e) => updateItem(i, { title: e.target.value })} className="h-16 text-sm" />
+            <div className="mt-2"><Label>Nút</Label><Input value={item.cta} onChange={(e) => updateItem(i, { cta: e.target.value })} /></div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+type GccProblemsExtra = { items: string[] };
+const DEFAULT_GCC_PROBLEMS_EXTRA: GccProblemsExtra = {
+  items: [
+    'Dám nói tiếng Anh tự tin hơn',
+    'Không còn học tiếng Anh khô khan',
+    'Biết trình bày ý tưởng rõ ràng',
+    'Có môi trường luyện nói với giáo viên nước ngoài',
+  ],
+};
+function GccProblemsSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccProblemsExtra>(section.extraData, DEFAULT_GCC_PROBLEMS_EXTRA);
+  const items = extra.items?.length === 4 ? extra.items : DEFAULT_GCC_PROBLEMS_EXTRA.items;
+  const update = (i: number, value: string) => onChange({ extraData: JSON.stringify({ items: items.map((x, idx) => (idx === i ? value : x)) }) });
+  return (
+    <>
+      <FieldCol span2><Label>Tiêu đề section *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <FieldCol span2>
+        <Label>4 ô (mỗi ô 1 câu ngắn)</Label>
+        <div className="grid gap-2 md:grid-cols-2">
+          {items.map((item, i) => (
+            <Input key={i} value={item} onChange={(e) => update(i, e.target.value)} placeholder={`Ô ${i + 1}`} />
+          ))}
+        </div>
+      </FieldCol>
+    </>
+  );
+}
+
+type GccWhyClubColumn = { title: string; points: string[] };
+type GccWhyClubExtra = { columns: GccWhyClubColumn[] };
+const DEFAULT_GCC_WHY_CLUB_EXTRA: GccWhyClubExtra = {
+  columns: [
+    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
+    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
+    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
+    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
+  ],
+};
+function GccWhyClubSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccWhyClubExtra>(section.extraData, DEFAULT_GCC_WHY_CLUB_EXTRA);
+  const columns = extra.columns?.length === 4 ? extra.columns : DEFAULT_GCC_WHY_CLUB_EXTRA.columns;
+  const updateCol = (i: number, patch: Partial<GccWhyClubColumn>) => onChange({
+    extraData: JSON.stringify({ columns: columns.map((col, idx) => (idx === i ? { ...col, ...patch } : col)) }),
+  });
+  return (
+    <>
+      <FieldCol span2><Label>Tiêu đề section *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <div className="grid gap-3 md:grid-cols-2">
+        {columns.map((col, i) => (
+          <div key={i} className="rounded-xl border border-slate-200 p-3">
+            <Label>{`Cột ${i + 1} — tiêu đề`}</Label>
+            <Input value={col.title} onChange={(e) => updateCol(i, { title: e.target.value })} />
+            <div className="mt-2">
+              <Label>Gạch đầu dòng (mỗi dòng 1 ý)</Label>
+              <Textarea
+                value={col.points.join('\n')}
+                onChange={(e) => updateCol(i, { points: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean) })}
+                className="h-20 text-sm"
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+type GccQuickInfoExtra = { items: string[] };
+const DEFAULT_GCC_QUICK_INFO_EXTRA: GccQuickInfoExtra = {
+  items: ['8 buổi học', '1.5 giờ/buổi', '100% giáo viên nước ngoài', 'Lớp nhỏ 10-15 học sinh', 'Có Showcase cuối khóa'],
+};
+function GccQuickInfoSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccQuickInfoExtra>(section.extraData, DEFAULT_GCC_QUICK_INFO_EXTRA);
+  const items = extra.items?.length === 5 ? extra.items : DEFAULT_GCC_QUICK_INFO_EXTRA.items;
+  const update = (i: number, value: string) => onChange({ extraData: JSON.stringify({ items: items.map((x, idx) => (idx === i ? value : x)) }) });
+  return (
+    <>
+      <FieldCol span2><Label>Tên section trong admin</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <FieldCol span2>
+        <Label>5 badge thông tin nhanh</Label>
+        <div className="grid gap-2 md:grid-cols-3">
+          {items.map((item, i) => (
+            <Input key={i} value={item} onChange={(e) => update(i, e.target.value)} placeholder={`Badge ${i + 1}`} />
+          ))}
+        </div>
+      </FieldCol>
+    </>
+  );
+}
+
+type GccAgeCard = { level: string; grade: string; blurb: string; tracks: string[] };
+type GccAgesExtra = { cards: GccAgeCard[] };
+const DEFAULT_GCC_AGES_EXTRA: GccAgesExtra = {
+  cards: [
+    { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+    { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
+    { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'] },
+  ],
+};
+function GccAgesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccAgesExtra>(section.extraData, DEFAULT_GCC_AGES_EXTRA);
+  const cards = extra.cards?.length === 3 ? extra.cards : DEFAULT_GCC_AGES_EXTRA.cards;
+  const updateCard = (i: number, patch: Partial<GccAgeCard>) => onChange({
+    extraData: JSON.stringify({ cards: cards.map((card, idx) => (idx === i ? { ...card, ...patch } : card)) }),
+  });
+  return (
+    <>
+      <div className="grid gap-3 md:grid-cols-2">
+        <FieldCol><Label>Tiêu đề section *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+        <FieldCol><Label>Mô tả ngắn</Label><Input value={section.subtitle || ''} onChange={(e) => onChange({ subtitle: e.target.value })} /></FieldCol>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {cards.map((card, i) => (
+          <div key={i} className="rounded-xl border border-slate-200 p-3">
+            <Label>Tên (Kid / Junior / Senior)</Label>
+            <Input value={card.level} onChange={(e) => updateCard(i, { level: e.target.value })} />
+            <div className="mt-2"><Label>Khối lớp</Label><Input value={card.grade} onChange={(e) => updateCard(i, { grade: e.target.value })} /></div>
+            <div className="mt-2"><Label>Mô tả ngắn</Label><Input value={card.blurb} onChange={(e) => updateCard(i, { blurb: e.target.value })} /></div>
+            <div className="mt-2">
+              <Label>Chương trình (cách nhau bởi dấu phẩy)</Label>
+              <Input value={card.tracks.join(', ')} onChange={(e) => updateCard(i, { tracks: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+type GccActivitiesExtra = {
+  classTitle: string; classDesc: string; classCenter: string; classItems: string[];
+  homeTitle: string; homeDesc: string; homeCenter: string; homeItems: string[];
+};
+const DEFAULT_GCC_ACTIVITIES_EXTRA: GccActivitiesExtra = {
+  classTitle: 'Hoạt động tại lớp',
+  classDesc: 'Con học qua trải nghiệm, không chỉ ngồi nghe.',
+  classCenter: 'Tương tác trong lớp học',
+  classItems: ['Làm dự án', 'Thảo luận nhóm', 'Tranh biện', 'VR Fieldtrip', 'Đóng vai', 'Học hợp tác'],
+  homeTitle: 'Hoạt động tại nhà',
+  homeDesc: 'Con tiếp tục hoàn thiện sản phẩm sau giờ học.',
+  homeCenter: 'Hoạt động tại nhà',
+  homeItems: ['Hoàn thiện sản phẩm', 'Thiết kế', 'Recording', 'Viết cảm nhận', 'Luyện thuyết trình', 'Ảnh & video sản phẩm'],
+};
+function GccActivitiesSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccActivitiesExtra>(section.extraData, DEFAULT_GCC_ACTIVITIES_EXTRA);
+  const classItems = extra.classItems?.length === 6 ? extra.classItems : DEFAULT_GCC_ACTIVITIES_EXTRA.classItems;
+  const homeItems = extra.homeItems?.length === 6 ? extra.homeItems : DEFAULT_GCC_ACTIVITIES_EXTRA.homeItems;
+  const syncExtra = (patch: Partial<GccActivitiesExtra>) => onChange({ extraData: JSON.stringify({ ...extra, classItems, homeItems, ...patch }) });
+  return (
+    <>
+      <FieldCol span2><Label>Tên section trong admin</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <div className="rounded-xl border border-slate-200 p-3">
+        <div className="grid gap-2 md:grid-cols-3">
+          <FieldCol><Label>Tiêu đề (tại lớp)</Label><Input value={extra.classTitle || ''} onChange={(e) => syncExtra({ classTitle: e.target.value })} /></FieldCol>
+          <FieldCol><Label>Mô tả ngắn</Label><Input value={extra.classDesc || ''} onChange={(e) => syncExtra({ classDesc: e.target.value })} /></FieldCol>
+          <FieldCol><Label>Chữ giữa vòng tròn</Label><Input value={extra.classCenter || ''} onChange={(e) => syncExtra({ classCenter: e.target.value })} /></FieldCol>
+        </div>
+        <div className="mt-2 grid gap-2 md:grid-cols-3">
+          {classItems.map((item, i) => (
+            <Input key={i} value={item} onChange={(e) => syncExtra({ classItems: classItems.map((x, idx) => (idx === i ? e.target.value : x)) })} placeholder={`Bong bóng ${i + 1}`} />
+          ))}
+        </div>
+      </div>
+      <div className="rounded-xl border border-slate-200 p-3">
+        <div className="grid gap-2 md:grid-cols-3">
+          <FieldCol><Label>Tiêu đề (tại nhà)</Label><Input value={extra.homeTitle || ''} onChange={(e) => syncExtra({ homeTitle: e.target.value })} /></FieldCol>
+          <FieldCol><Label>Mô tả ngắn</Label><Input value={extra.homeDesc || ''} onChange={(e) => syncExtra({ homeDesc: e.target.value })} /></FieldCol>
+          <FieldCol><Label>Chữ giữa vòng tròn</Label><Input value={extra.homeCenter || ''} onChange={(e) => syncExtra({ homeCenter: e.target.value })} /></FieldCol>
+        </div>
+        <div className="mt-2 grid gap-2 md:grid-cols-3">
+          {homeItems.map((item, i) => (
+            <Input key={i} value={item} onChange={(e) => syncExtra({ homeItems: homeItems.map((x, idx) => (idx === i ? e.target.value : x)) })} placeholder={`Bong bóng ${i + 1}`} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+type GccFormExtra = { hotline: string; address: string; footerTagline: string };
+const DEFAULT_GCC_FORM_EXTRA: GccFormExtra = {
+  hotline: '0940 446 661',
+  address: 'METTA Hà Đông',
+  footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai',
+};
+function GccFormSectionEditor({ section, onChange }: { section: PageSection; onChange: (patch: Partial<PageSection>) => void }) {
+  const extra = parseObj<GccFormExtra>(section.extraData, DEFAULT_GCC_FORM_EXTRA);
+  const syncExtra = (patch: Partial<GccFormExtra>) => onChange({ extraData: JSON.stringify({ ...extra, ...patch }) });
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <FieldCol><Label>Tiêu đề form *</Label><Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Mô tả ngắn</Label><Input value={section.subtitle || ''} onChange={(e) => onChange({ subtitle: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Form ID</Label><Input value={section.formId || ''} onChange={(e) => onChange({ formId: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Hotline</Label><Input value={extra.hotline || ''} onChange={(e) => syncExtra({ hotline: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Địa chỉ hiển thị</Label><Input value={extra.address || ''} onChange={(e) => syncExtra({ address: e.target.value })} /></FieldCol>
+      <FieldCol><Label>Slogan footer</Label><Input value={extra.footerTagline || ''} onChange={(e) => syncExtra({ footerTagline: e.target.value })} /></FieldCol>
+    </div>
+  );
+}
+
 const TYPE_COLOR: Record<string, string> = {
   Hero: 'bg-orange-100 text-orange-800',
   Stats: 'bg-cyan-100 text-cyan-800',
@@ -1798,6 +2062,14 @@ const TYPE_COLOR: Record<string, string> = {
   'Metta+ Reasons': 'bg-pink-100 text-pink-800',
   'Metta+ Form': 'bg-red-100 text-red-800',
   'Metta+ Landing': 'bg-orange-100 text-orange-800',
+  'GCC Hero': 'bg-orange-100 text-orange-800',
+  'GCC Hooks': 'bg-cyan-100 text-cyan-800',
+  'GCC Problems': 'bg-rose-100 text-rose-800',
+  'GCC Why Club': 'bg-blue-100 text-blue-800',
+  'GCC Quick Info': 'bg-amber-100 text-amber-800',
+  'GCC Ages': 'bg-green-100 text-green-800',
+  'GCC Activities': 'bg-teal-100 text-teal-800',
+  'GCC Form': 'bg-red-100 text-red-800',
 };
 
 function SectionEditor({
@@ -2003,6 +2275,22 @@ function SectionEditor({
         {val.type === 'Metta+ Video' && <MettaPlusVideoSectionEditor section={val} onChange={set} />}
 
         {val.type === 'Metta+ Form' && <MettaPlusFormSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Hero' && <GccHeroSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Hooks' && <GccHooksSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Problems' && <GccProblemsSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Why Club' && <GccWhyClubSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Quick Info' && <GccQuickInfoSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Ages' && <GccAgesSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Activities' && <GccActivitiesSectionEditor section={val} onChange={set} />}
+
+        {val.type === 'GCC Form' && <GccFormSectionEditor section={val} onChange={set} />}
 
         {val.type === 'Metta+ Landing' && (
           <>
