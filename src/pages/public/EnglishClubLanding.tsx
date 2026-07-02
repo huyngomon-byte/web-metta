@@ -32,7 +32,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { BRAND_LOGOS, DEFAULT_DEAL_CURRENCY, leadStatuses } from '@/lib/constants';
+import { DEFAULT_DEAL_CURRENCY, leadStatuses } from '@/lib/constants';
 import { publicLeadService } from '@/services/publicLeadService';
 import { publicCmsService } from '@/services/publicCmsService';
 import { pages as seedPages, sections as seedSections } from '@/data/seed';
@@ -603,36 +603,7 @@ export default function EnglishClubLanding() {
   const ageRows = content.ageCards.map((card) => ({ ...card, Icon: asIcon(card.icon, Sprout), theme: asTheme(card.theme) }));
 
   return (
-    <div className="min-h-screen bg-white text-navy-deep">
-      <header className="fixed top-0 z-[100] h-[72px] w-full border-b border-navy-deep/10 bg-pure-white/95 shadow-sm backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1180px] items-center justify-between px-5 sm:px-6 lg:px-4">
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollTo('top');
-            }}
-            className="inline-flex items-center"
-            aria-label="METTA Academy"
-          >
-            <img src={BRAND_LOGOS.onWhite} alt="METTA Academy" className="h-12 w-auto" />
-          </a>
-          <nav className="hidden items-center gap-7 text-[14px] font-bold text-navy-deep md:flex">
-            <a className="transition hover:text-cta-orange" href="#free">Ưu đãi</a>
-            <a className="transition hover:text-cta-orange" href="#ages">Độ tuổi</a>
-            <a className="transition hover:text-cta-orange" href="#experience">Hoạt động</a>
-          </nav>
-          <button
-            type="button"
-            onClick={() => scrollTo('english-club-form', OFFERS.test)}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-cta-orange px-4 text-[13px] font-extrabold text-white shadow-lg shadow-cta-orange/20 transition hover:opacity-95"
-          >
-            Đăng ký miễn phí
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      </header>
-
+    <div className="bg-white text-navy-deep">
       <main id="top">
         {/* 1. HERO — full-bleed background slider */}
         <section className="relative overflow-hidden pt-[72px]" style={{ minHeight: 'clamp(560px, 42vw, 780px)' }}>
@@ -907,13 +878,6 @@ export default function EnglishClubLanding() {
           </div>
         </section>
       </main>
-
-      {/* 13. FOOTER */}
-      <footer className="bg-navy-deep px-5 py-10 text-center sm:px-6">
-        <img src={BRAND_LOGOS.onBlue} alt="METTA Academy" className="mx-auto h-10 w-auto" />
-        <p className="mt-4 font-montserrat text-[17px] font-extrabold text-white">METTA Academy</p>
-        <p className="mt-1 text-[13px] font-semibold text-white/60">{content.footerTagline}</p>
-      </footer>
     </div>
   );
 }

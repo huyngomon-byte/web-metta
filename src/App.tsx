@@ -73,7 +73,6 @@ const PublicProgramDetailPage = lazyWithRetry(() => import('@/pages/public/Publi
 const PublicPageRouter = lazyWithRetry(() => import('@/pages/public/PublicPageRouter'));
 const PublicEbookLanding = lazyWithRetry(() => import('@/pages/public/PublicEbookLanding'));
 const MettaPlusLanding = lazyWithRetry(() => import('@/pages/public/MettaPlusLanding'));
-const EnglishClubLanding = lazyWithRetry(() => import('@/pages/public/EnglishClubLanding'));
 const PublicNotFoundPage = lazyWithRetry(() => import('@/pages/public/PublicNotFoundPage'));
 
 const AdminAuthLayout = lazyWithRetry(() => import('@/routes/AdminAuthLayout'));
@@ -133,9 +132,9 @@ export default function App() {
             <Route path="/metta-summer" element={<MettaPlusLanding />} />
             <Route path="/lp/metta-summer" element={<MettaPlusLanding />} />
             <Route path="/p/metta-summer" element={<MettaPlusLanding />} />
-            <Route path="/clb-tieng-anh" element={<EnglishClubLanding />} />
-            <Route path="/lp/clb-tieng-anh" element={<EnglishClubLanding />} />
-            <Route path="/p/clb-tieng-anh" element={<EnglishClubLanding />} />
+            <Route path="/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
+            <Route path="/lp/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
+            <Route path="/p/clb-tieng-anh" element={<Navigate to="/programs/global-citizen-club" replace />} />
             <Route path="/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
             <Route path="/lp/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />
             <Route path="/p/metta-plus" element={<Navigate to="/p/metta-summer" replace />} />

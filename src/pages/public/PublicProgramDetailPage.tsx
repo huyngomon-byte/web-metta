@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, 
 import { memo, useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { PublicLeadForm } from '@/components/public/PublicLeadForm';
+import EnglishClubLanding from '@/pages/public/EnglishClubLanding';
 import {
   DEFAULT_DEAL_CURRENCY,
   PUBLIC_PROGRAMS,
@@ -68,7 +69,7 @@ export default function PublicProgramDetailPage() {
   if (!program) return <Navigate to="/" replace />;
 
   if (program.slug === 'global-citizen-club') {
-    return <Navigate to="/p/clb-tieng-anh" replace />;
+    return <EnglishClubLanding />;
   }
 
   if (programTemplateOf(program) === 'skills') {
