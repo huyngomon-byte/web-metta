@@ -8,9 +8,13 @@ import {
   Clock,
   Globe2,
   GraduationCap,
+  Handshake,
+  Heart,
+  Lightbulb,
   MapPin,
   MessageCircle,
   Mic2,
+  Palette,
   PartyPopper,
   Phone,
   Presentation,
@@ -21,7 +25,11 @@ import {
   SmilePlus,
   Sprout,
   Star,
+  Swords,
+  Target,
+  Trophy,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { BRAND_LOGOS, DEFAULT_DEAL_CURRENCY, leadStatuses } from '@/lib/constants';
 import { publicLeadService } from '@/services/publicLeadService';
@@ -57,8 +65,43 @@ function parseObj<T extends object>(json: string | undefined, fallback: T): T {
   }
 }
 
-type EnglishClubWhyClubColumn = { title: string; points: string[] };
-type EnglishClubAgeCard = { level: string; grade: string; blurb: string; tracks: string[] };
+type Theme = 'orange' | 'cyan' | 'mint' | 'yellow' | 'navy';
+
+const THEME: Record<Theme, { bg: string; text: string }> = {
+  orange: { bg: '#FFF0E8', text: '#F05A1A' },
+  cyan: { bg: '#E8F7FD', text: '#00A6D6' },
+  mint: { bg: '#E9FBF3', text: '#0E9F7C' },
+  yellow: { bg: '#FFF7E0', text: '#D98A00' },
+  navy: { bg: '#E9EEFB', text: '#002F5F' },
+};
+
+const VIVID: Record<Theme, string> = {
+  mint: '#12B888',
+  orange: '#F05A1A',
+  yellow: '#F0A400',
+  cyan: '#00A6D6',
+  navy: '#173A66',
+};
+
+function asTheme(value: string | undefined): Theme {
+  return value && value in VIVID ? (value as Theme) : 'orange';
+}
+
+const ICON_MAP: Record<string, LucideIcon> = {
+  ClipboardCheck, CalendarCheck, MessageCircle, SmilePlus, Presentation, GraduationCap,
+  Clock, Star, Users, PartyPopper, Sprout, Rocket, Mic2, BookOpen, Globe2, Swords,
+  Send, Sparkles, Heart, Target, Trophy, CheckCircle2, Lightbulb, Palette, Handshake, Puzzle,
+};
+
+function asIcon(name: string | undefined, fallback: LucideIcon = Star): LucideIcon {
+  return (name && ICON_MAP[name]) || fallback;
+}
+
+type EnglishClubHookItem = { title: string; cta: string; icon: string; theme: string };
+type EnglishClubProblemItem = { text: string; icon: string; theme: string };
+type EnglishClubWhyClubColumn = { title: string; points: string[]; theme: string };
+type EnglishClubQuickInfoItem = { text: string; icon: string; theme: string };
+type EnglishClubAgeCard = { level: string; grade: string; blurb: string; tracks: string[]; icon: string; theme: string };
 
 type EnglishClubContent = {
   heroKicker: string;
@@ -68,16 +111,14 @@ type EnglishClubContent = {
   heroCtaPrimary: string;
   heroCtaSecondary: string;
   heroBadges: string[];
+  heroSlides: string[];
   hookSectionTitle: string;
-  hook1Title: string;
-  hook1Cta: string;
-  hook2Title: string;
-  hook2Cta: string;
+  hooks: EnglishClubHookItem[];
   problemsSectionTitle: string;
-  problems: string[];
+  problems: EnglishClubProblemItem[];
   whyClubSectionTitle: string;
   whyClub: EnglishClubWhyClubColumn[];
-  quickInfo: string[];
+  quickInfo: EnglishClubQuickInfoItem[];
   agesSectionTitle: string;
   agesSectionDesc: string;
   ageCards: EnglishClubAgeCard[];
@@ -91,6 +132,8 @@ type EnglishClubContent = {
   homeActivities: string[];
   formTitle: string;
   formDesc: string;
+  formBadge: string;
+  formBullets: string[];
   hotline: string;
   address: string;
   footerTagline: string;
@@ -104,32 +147,39 @@ const DEFAULT_ENGLISH_CLUB_CONTENT: EnglishClubContent = {
   heroCtaPrimary: 'Đăng ký trải nghiệm miễn phí',
   heroCtaSecondary: 'Xem hoạt động của con',
   heroBadges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'],
+  heroSlides: ['/brand/metta-summer-hero-4x3.jpg', '/brand/workshop-kids.jpg', '/brand/hero-classroom.png'],
   hookSectionTitle: 'Ba mẹ nhận ngay 2 quyền lợi miễn phí',
-  hook1Title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí',
-  hook1Cta: 'Đăng ký test miễn phí',
-  hook2Title: '2 buổi tham gia CLB tiếng Anh miễn phí',
-  hook2Cta: 'Giữ chỗ học thử',
+  hooks: [
+    { title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí', cta: 'Đăng ký test miễn phí', icon: 'ClipboardCheck', theme: 'orange' },
+    { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử', icon: 'CalendarCheck', theme: 'cyan' },
+  ],
   problemsSectionTitle: 'Có phải ba mẹ đang muốn con...',
   problems: [
-    'Dám nói tiếng Anh tự tin hơn',
-    'Không còn học tiếng Anh khô khan',
-    'Biết trình bày ý tưởng rõ ràng',
-    'Có môi trường luyện nói với giáo viên nước ngoài',
+    { text: 'Dám nói tiếng Anh tự tin hơn', icon: 'MessageCircle', theme: 'orange' },
+    { text: 'Không còn học tiếng Anh khô khan', icon: 'SmilePlus', theme: 'yellow' },
+    { text: 'Biết trình bày ý tưởng rõ ràng', icon: 'Presentation', theme: 'cyan' },
+    { text: 'Có môi trường luyện nói với giáo viên nước ngoài', icon: 'GraduationCap', theme: 'mint' },
   ],
   whyClubSectionTitle: 'Tại sao nên chọn Global Citizen Club?',
   whyClub: [
-    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
-    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
-    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
-    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
+    { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'], theme: 'cyan' },
+    { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'], theme: 'orange' },
+    { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'], theme: 'mint' },
+    { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'], theme: 'yellow' },
   ],
-  quickInfo: ['8 buổi học', '1.5 giờ/buổi', '100% giáo viên nước ngoài', 'Lớp nhỏ 10-15 học sinh', 'Có Showcase cuối khóa'],
+  quickInfo: [
+    { text: '8 buổi học', icon: 'Clock', theme: 'orange' },
+    { text: '1.5 giờ/buổi', icon: 'Star', theme: 'yellow' },
+    { text: '100% giáo viên nước ngoài', icon: 'GraduationCap', theme: 'cyan' },
+    { text: 'Lớp nhỏ 10-15 học sinh', icon: 'Users', theme: 'mint' },
+    { text: 'Có Showcase cuối khóa', icon: 'PartyPopper', theme: 'navy' },
+  ],
   agesSectionTitle: 'Global Citizen Club dành cho ai?',
   agesSectionDesc: '3 độ tuổi, mỗi con một lộ trình vừa sức.',
   ageCards: [
-    { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
-    { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
-    { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'] },
+    { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'], icon: 'Sprout', theme: 'mint' },
+    { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'], icon: 'Rocket', theme: 'orange' },
+    { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'], icon: 'Mic2', theme: 'cyan' },
   ],
   classActivitiesTitle: 'Hoạt động tại lớp',
   classActivitiesDesc: 'Con học qua trải nghiệm, không chỉ ngồi nghe.',
@@ -141,6 +191,8 @@ const DEFAULT_ENGLISH_CLUB_CONTENT: EnglishClubContent = {
   homeActivities: ['Hoàn thiện sản phẩm', 'Thiết kế', 'Recording', 'Viết cảm nhận', 'Luyện thuyết trình', 'Ảnh & video sản phẩm'],
   formTitle: 'Đăng ký trải nghiệm miễn phí',
   formDesc: 'METTA sẽ liên hệ tư vấn lớp phù hợp cho bé.',
+  formBadge: 'MIỄN PHÍ 100%',
+  formBullets: ['Tư vấn lộ trình học phù hợp', 'Kiểm tra năng lực đầu vào miễn phí', 'Đồng hành cùng phụ huynh trong quá trình học'],
   hotline: '0940 446 661',
   address: 'METTA Hà Đông',
   footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai',
@@ -152,9 +204,10 @@ function buildGccContent(sections: PageSection[]): EnglishClubContent {
   sections.forEach((section) => {
     switch (section.type) {
       case 'GCC Hero': {
-        const extra = parseObj(section.extraData, { kicker: content.heroKicker, badges: content.heroBadges });
+        const extra = parseObj<{ kicker?: string; badges?: string[]; slides?: string[] }>(section.extraData, {});
         content.heroKicker = extra.kicker ?? content.heroKicker;
         if (extra.badges?.length === 3) content.heroBadges = extra.badges;
+        if (extra.slides?.length) content.heroSlides = extra.slides;
         content.heroTitle = section.title || content.heroTitle;
         content.heroSubtitle = section.subtitle ?? content.heroSubtitle;
         content.heroDesc = section.description ?? content.heroDesc;
@@ -163,18 +216,13 @@ function buildGccContent(sections: PageSection[]): EnglishClubContent {
         break;
       }
       case 'GCC Hooks': {
-        const extra = parseObj<{ items?: { title: string; cta: string }[] }>(section.extraData, {});
+        const extra = parseObj<{ items?: EnglishClubHookItem[] }>(section.extraData, {});
         content.hookSectionTitle = section.title || content.hookSectionTitle;
-        if (extra.items?.length === 2) {
-          content.hook1Title = extra.items[0].title || content.hook1Title;
-          content.hook1Cta = extra.items[0].cta || content.hook1Cta;
-          content.hook2Title = extra.items[1].title || content.hook2Title;
-          content.hook2Cta = extra.items[1].cta || content.hook2Cta;
-        }
+        if (extra.items?.length === 2) content.hooks = extra.items;
         break;
       }
       case 'GCC Problems': {
-        const extra = parseObj<{ items?: string[] }>(section.extraData, {});
+        const extra = parseObj<{ items?: EnglishClubProblemItem[] }>(section.extraData, {});
         content.problemsSectionTitle = section.title || content.problemsSectionTitle;
         if (extra.items?.length === 4) content.problems = extra.items;
         break;
@@ -186,7 +234,7 @@ function buildGccContent(sections: PageSection[]): EnglishClubContent {
         break;
       }
       case 'GCC Quick Info': {
-        const extra = parseObj<{ items?: string[] }>(section.extraData, {});
+        const extra = parseObj<{ items?: EnglishClubQuickInfoItem[] }>(section.extraData, {});
         if (extra.items?.length === 5) content.quickInfo = extra.items;
         break;
       }
@@ -213,9 +261,11 @@ function buildGccContent(sections: PageSection[]): EnglishClubContent {
         break;
       }
       case 'GCC Form': {
-        const extra = parseObj<{ hotline?: string; address?: string; footerTagline?: string }>(section.extraData, {});
+        const extra = parseObj<{ badge?: string; bullets?: string[]; hotline?: string; address?: string; footerTagline?: string }>(section.extraData, {});
         content.formTitle = section.title || content.formTitle;
         content.formDesc = section.subtitle ?? content.formDesc;
+        content.formBadge = extra.badge || content.formBadge;
+        if (extra.bullets?.length === 3) content.formBullets = extra.bullets;
         content.hotline = extra.hotline || content.hotline;
         content.address = extra.address || content.address;
         content.footerTagline = extra.footerTagline || content.footerTagline;
@@ -229,8 +279,6 @@ function buildGccContent(sections: PageSection[]): EnglishClubContent {
   return content;
 }
 
-const HERO_IMAGE = '/brand/metta-summer-hero-4x3.jpg';
-const BRAND_WORKSHOP_IMAGE = '/brand/workshop-kids.jpg';
 const FORM_ID = 'global-citizen-club-landing';
 const COURSE_NAME = 'Global Citizen Club';
 const CLUB_DEAL_SIZE = 499000;
@@ -246,62 +294,13 @@ function normalizePhone(phone: string) {
   return phone.replace(/[\s.\-()]/g, '').replace(/^\+84/, '0');
 }
 
-type Theme = 'orange' | 'cyan' | 'mint' | 'yellow' | 'navy';
-
-const THEME: Record<Theme, { bg: string; text: string }> = {
-  orange: { bg: '#FFF0E8', text: '#F05A1A' },
-  cyan: { bg: '#E8F7FD', text: '#00A6D6' },
-  mint: { bg: '#E9FBF3', text: '#0E9F7C' },
-  yellow: { bg: '#FFF7E0', text: '#D98A00' },
-  navy: { bg: '#E9EEFB', text: '#002F5F' },
-};
-
-const VIVID: Record<Theme, string> = {
-  mint: '#12B888',
-  orange: '#F05A1A',
-  yellow: '#F0A400',
-  cyan: '#00A6D6',
-  navy: '#173A66',
-};
-
-const heroBadgeIcons = [Clock, GraduationCap, PartyPopper] as const;
-
-const hookMeta = [
-  { icon: ClipboardCheck, offer: OFFERS.test, theme: 'orange', step: 'Quyền lợi 1' },
-  { icon: CalendarCheck, offer: OFFERS.trial, theme: 'cyan', step: 'Quyền lợi 2' },
-] as const satisfies ReadonlyArray<{ icon: typeof ClipboardCheck; offer: string; theme: Theme; step: string }>;
-
-const problemMeta = [
-  { icon: MessageCircle, theme: 'orange' },
-  { icon: SmilePlus, theme: 'yellow' },
-  { icon: Presentation, theme: 'cyan' },
-  { icon: GraduationCap, theme: 'mint' },
-] as const satisfies ReadonlyArray<{ icon: typeof MessageCircle; theme: Theme }>;
-
-const whyClubColors = ['#5B9BD5', '#F4878E', '#5FB37B', '#F0A400'] as const;
-
-const quickInfoMeta = [
-  { icon: Clock, theme: 'orange' },
-  { icon: Star, theme: 'yellow' },
-  { icon: GraduationCap, theme: 'cyan' },
-  { icon: Users, theme: 'mint' },
-  { icon: PartyPopper, theme: 'navy' },
-] as const satisfies ReadonlyArray<{ icon: typeof Clock; theme: Theme }>;
-
-const ageMeta = [
-  { icon: Sprout, theme: 'mint' },
-  { icon: Rocket, theme: 'orange' },
-  { icon: Mic2, theme: 'cyan' },
-] as const satisfies ReadonlyArray<{ icon: typeof Sprout; theme: Theme }>;
-
 const BUBBLE_COLORS = ['#F4878E', '#F0B429', '#F4A97E', '#5FB37B', '#4FC3C0', '#5B9BD5'] as const;
 
 type FormState = {
   parentName: string;
   studentName: string;
+  studentClass: string;
   phone: string;
-  age: string;
-  goal: string;
   offer: string;
 };
 
@@ -321,7 +320,7 @@ function SectionHeader({ title, desc, inverted = false, align = 'center' }: {
   );
 }
 
-function IconBubble({ icon: Icon, theme, size = 'md' }: { icon: typeof Sprout; theme: Theme; size?: 'sm' | 'md' | 'lg' }) {
+function IconBubble({ icon: Icon, theme, size = 'md' }: { icon: LucideIcon; theme: Theme; size?: 'sm' | 'md' | 'lg' }) {
   const dims = size === 'lg' ? 'h-16 w-16' : size === 'sm' ? 'h-10 w-10' : 'h-12 w-12';
   const iconSize = size === 'lg' ? 28 : size === 'sm' ? 18 : 23;
   return (
@@ -331,7 +330,7 @@ function IconBubble({ icon: Icon, theme, size = 'md' }: { icon: typeof Sprout; t
   );
 }
 
-function CompactCard({ icon: Icon, theme, title, desc, badge }: { icon: typeof Sprout; theme: Theme; title: string; desc?: string; badge?: string }) {
+function CompactCard({ icon: Icon, theme, title, desc, badge }: { icon: LucideIcon; theme: Theme; title: string; desc?: string; badge?: string }) {
   return (
     <div className="relative overflow-hidden rounded-2xl p-3.5 shadow-sm sm:p-4" style={{ background: VIVID[theme] }}>
       <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-white/10" />
@@ -389,9 +388,8 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
   const [form, setForm] = useState<FormState>({
     parentName: '',
     studentName: '',
+    studentClass: '',
     phone: '',
-    age: '',
-    goal: '',
     offer: selectedOffer || OFFERS.test,
   });
   const [error, setError] = useState('');
@@ -438,7 +436,7 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
           parentName,
           studentName,
           phone,
-          age: form.age,
+          age: form.studentClass,
           contactType: 'parent',
           interestedCourse: COURSE_NAME,
           source: 'Website',
@@ -447,8 +445,7 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
           expectedRevenue: CLUB_DEAL_SIZE,
           dealCurrency: DEFAULT_DEAL_CURRENCY,
           dealPackage: '499k/tháng · Global Citizen Club · 8 buổi · 1.5h/buổi',
-          targetGoal: form.goal,
-          initialNote: `Landing Global Citizen Club - ${form.offer}${form.age ? ` - Lớp: ${form.age}` : ''}${form.goal ? ` - Ghi chú: ${form.goal}` : ''}`,
+          initialNote: `Landing Global Citizen Club - ${form.offer}${form.studentClass ? ` - Lớp: ${form.studentClass}` : ''}`,
           tags: ['global-citizen-club', 'foreign-teacher', form.offer],
           metaContentName: 'Global Citizen Club 499k',
           company: String(formData.get('company') || ''),
@@ -460,9 +457,8 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
       setForm({
         parentName: '',
         studentName: '',
+        studentClass: '',
         phone: '',
-        age: '',
-        goal: '',
         offer: selectedOffer || OFFERS.test,
       });
     } catch (submitError) {
@@ -493,60 +489,46 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
       <input className="hidden" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" />
       <input className="hidden" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
       <div className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="text-[13px] font-extrabold text-navy-deep">Họ tên phụ huynh *</label>
-            <input
-              value={form.parentName}
-              onChange={(event) => set('parentName', event.target.value)}
-              placeholder="VD: Nguyễn Thị Hương"
-              autoComplete="name"
-              className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-[13px] font-extrabold text-navy-deep">Họ tên bé *</label>
-            <input
-              value={form.studentName}
-              onChange={(event) => set('studentName', event.target.value)}
-              placeholder="VD: Minh Anh"
-              className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
-              required
-            />
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="text-[13px] font-extrabold text-navy-deep">Số điện thoại *</label>
-            <input
-              value={form.phone}
-              onChange={(event) => set('phone', event.target.value)}
-              placeholder="090 123 4567"
-              inputMode="tel"
-              autoComplete="tel"
-              className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-[13px] font-extrabold text-navy-deep">Lớp của học sinh</label>
-            <input
-              value={form.age}
-              onChange={(event) => set('age', event.target.value)}
-              placeholder="VD: Lớp 3"
-              className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
-            />
-          </div>
+        <div>
+          <label className="text-[13px] font-extrabold text-navy-deep">Họ tên phụ huynh *</label>
+          <input
+            value={form.parentName}
+            onChange={(event) => set('parentName', event.target.value)}
+            placeholder="VD: Nguyễn Thị Hương"
+            autoComplete="name"
+            className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
+            required
+          />
         </div>
         <div>
-          <label className="text-[13px] font-extrabold text-navy-deep">Ghi chú nếu có</label>
-          <textarea
-            value={form.goal}
-            onChange={(event) => set('goal', event.target.value)}
-            placeholder="VD: khung giờ học phù hợp, mong muốn của ba mẹ..."
-            rows={3}
-            className="mt-1.5 w-full resize-none rounded-xl border border-outline-variant px-3 py-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
+          <label className="text-[13px] font-extrabold text-navy-deep">Họ tên bé *</label>
+          <input
+            value={form.studentName}
+            onChange={(event) => set('studentName', event.target.value)}
+            placeholder="VD: Nguyễn Minh Anh"
+            className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
+            required
+          />
+        </div>
+        <div>
+          <label className="text-[13px] font-extrabold text-navy-deep">Lớp của bé</label>
+          <input
+            value={form.studentClass}
+            onChange={(event) => set('studentClass', event.target.value)}
+            placeholder="VD: Lớp 3"
+            className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
+          />
+        </div>
+        <div>
+          <label className="text-[13px] font-extrabold text-navy-deep">Số điện thoại phụ huynh *</label>
+          <input
+            value={form.phone}
+            onChange={(event) => set('phone', event.target.value)}
+            placeholder="090 123 4567"
+            inputMode="tel"
+            autoComplete="tel"
+            className="mt-1.5 h-12 w-full rounded-xl border border-outline-variant px-3 text-[14px] font-semibold outline-none transition placeholder:text-slate-400 focus:border-cta-orange"
+            required
           />
         </div>
         <button
@@ -555,7 +537,7 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
           className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl bg-cta-orange px-6 text-[15px] font-extrabold text-white shadow-lg shadow-cta-orange/25 transition hover:-translate-y-0.5 hover:opacity-95 disabled:opacity-60"
         >
           {loading ? <Sparkles className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-          {loading ? 'Đang gửi...' : 'Nhận tư vấn miễn phí'}
+          {loading ? 'Đang gửi...' : 'Đăng ký tư vấn'}
         </button>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-center text-[14px] font-bold text-red-600">{error}</p>}
       </div>
@@ -566,6 +548,7 @@ function EnglishClubLeadForm({ selectedOffer }: { selectedOffer: string }) {
 export default function EnglishClubLanding() {
   const [selectedOffer, setSelectedOffer] = useState<string>(OFFERS.test);
   const [sections, setSections] = useState<PageSection[] | null>(null);
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const content = useMemo(() => buildGccContent(sections ?? fallbackGccSections()), [sections]);
 
   useEffect(() => {
@@ -588,21 +571,28 @@ export default function EnglishClubLanding() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (heroSlideIndex >= content.heroSlides.length) setHeroSlideIndex(0);
+  }, [heroSlideIndex, content.heroSlides.length]);
+
+  useEffect(() => {
+    if (content.heroSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIndex((current) => (current + 1) % content.heroSlides.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [content.heroSlides.length]);
+
   const scrollTo = (id: string, offer?: string) => {
     if (offer) setSelectedOffer(offer);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const hooks = hookMeta.map((meta, index) => ({
-    ...meta,
-    title: index === 0 ? content.hook1Title : content.hook2Title,
-    cta: index === 0 ? content.hook1Cta : content.hook2Cta,
-  }));
-
-  const problems = problemMeta.map((meta, index) => ({ ...meta, title: content.problems[index] || '' }));
-  const whyClub = content.whyClub.map((col, index) => ({ ...col, color: whyClubColors[index] }));
-  const quickInfo = quickInfoMeta.map((meta, index) => ({ ...meta, label: content.quickInfo[index] || '' }));
-  const ageRows = content.ageCards.map((card, index) => ({ ...card, ...ageMeta[index] }));
+  const hooks = content.hooks.map((item) => ({ ...item, Icon: asIcon(item.icon, ClipboardCheck), theme: asTheme(item.theme) }));
+  const problems = content.problems.map((item) => ({ ...item, Icon: asIcon(item.icon, MessageCircle), theme: asTheme(item.theme) }));
+  const whyClub = content.whyClub.map((col) => ({ ...col, color: VIVID[asTheme(col.theme)] }));
+  const quickInfo = content.quickInfo.map((item) => ({ ...item, Icon: asIcon(item.icon, Clock), theme: asTheme(item.theme) }));
+  const ageRows = content.ageCards.map((card) => ({ ...card, Icon: asIcon(card.icon, Sprout), theme: asTheme(card.theme) }));
 
   return (
     <div className="min-h-screen bg-white text-navy-deep">
@@ -628,21 +618,35 @@ export default function EnglishClubLanding() {
       </header>
 
       <main id="top">
-        {/* 1. HERO */}
-        <section className="relative overflow-hidden pt-[72px]" style={{ background: 'linear-gradient(180deg, #FFF7EC 0%, #E8F7FD 100%)' }}>
-          <div className="mx-auto grid max-w-[1180px] items-center gap-10 px-5 py-12 sm:px-6 lg:grid-cols-2 lg:gap-8 lg:px-4 lg:py-20">
-            <div>
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cta-orange/25 bg-cta-orange/10 px-3.5 py-2">
+        {/* 1. HERO — full-bleed background slider */}
+        <section className="relative overflow-hidden pt-[72px]" style={{ minHeight: 'clamp(560px, 42vw, 780px)' }}>
+          <div className="absolute inset-0">
+            {content.heroSlides.map((src, index) => (
+              <img
+                key={src}
+                src={src}
+                alt="Học viên METTA học tiếng Anh cùng giáo viên nước ngoài"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000"
+                style={{ opacity: index === heroSlideIndex ? 1 : 0 }}
+              />
+            ))}
+            <div className="absolute inset-0 hidden md:block" style={{ background: 'linear-gradient(90deg, rgba(8,45,82,0.9) 0%, rgba(8,45,82,0.68) 45%, rgba(8,45,82,0.22) 100%)' }} />
+            <div className="absolute inset-0 md:hidden" style={{ background: 'linear-gradient(180deg, rgba(8,45,82,0.88) 0%, rgba(8,45,82,0.78) 60%, rgba(8,45,82,0.6) 100%)' }} />
+          </div>
+
+          <div className="relative z-10 mx-auto flex max-w-[1180px] flex-col justify-center px-5 py-14 sm:px-6 lg:px-4 lg:py-20" style={{ minHeight: 'clamp(490px, 38vw, 700px)' }}>
+            <div className="max-w-[600px]">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cta-orange/30 bg-cta-orange/15 px-3.5 py-2">
                 <Sparkles size={15} className="text-cta-orange" />
                 <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-cta-orange">{content.heroKicker}</span>
               </div>
-              <h1 className="font-montserrat font-extrabold leading-[1.08] text-navy-deep" style={{ fontSize: 'clamp(34px, 4vw, 54px)' }}>
+              <h1 className="font-montserrat font-extrabold leading-[1.08] text-white" style={{ fontSize: 'clamp(34px, 4vw, 54px)' }}>
                 {content.heroTitle}
               </h1>
               <p className="mt-3 font-montserrat text-[18px] font-extrabold text-cta-orange sm:text-[22px]">
                 {content.heroSubtitle}
               </p>
-              <p className="mt-4 max-w-[480px] text-[15px] font-semibold leading-[1.8] text-on-surface-variant">
+              <p className="mt-4 max-w-[480px] text-[15px] font-semibold leading-[1.8] text-white/80">
                 {content.heroDesc}
               </p>
 
@@ -657,7 +661,7 @@ export default function EnglishClubLanding() {
                 <button
                   type="button"
                   onClick={() => scrollTo('experience')}
-                  className="inline-flex h-[54px] items-center justify-center rounded-2xl border-2 border-navy-deep/20 px-7 text-[14px] font-bold uppercase tracking-wide text-navy-deep transition hover:-translate-y-0.5 hover:bg-white"
+                  className="inline-flex h-[54px] items-center justify-center rounded-2xl border-2 border-white/50 px-7 text-[14px] font-bold uppercase tracking-wide text-white transition hover:-translate-y-0.5 hover:bg-white hover:text-navy-deep"
                 >
                   {content.heroCtaSecondary}
                 </button>
@@ -665,7 +669,7 @@ export default function EnglishClubLanding() {
 
               <div className="mt-7 flex flex-wrap gap-2.5">
                 {content.heroBadges.map((label, index) => {
-                  const Icon = heroBadgeIcons[index] || Star;
+                  const Icon = [Clock, GraduationCap, PartyPopper][index] || Star;
                   return (
                     <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 shadow-sm">
                       <Icon size={15} className="text-cta-orange" />
@@ -675,28 +679,21 @@ export default function EnglishClubLanding() {
                 })}
               </div>
             </div>
-
-            <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[460px]">
-              <div className="overflow-hidden rounded-[36px] shadow-xl ring-4 ring-white">
-                <img src={HERO_IMAGE} alt="Học viên METTA học tiếng Anh cùng giáo viên nước ngoài" className="aspect-[4/5] w-full object-cover" />
-              </div>
-              <span className="absolute -left-4 top-10 flex h-14 w-14 rotate-[-8deg] items-center justify-center rounded-full bg-white text-accent-cyan shadow-lg sm:h-16 sm:w-16">
-                <Globe2 size={26} />
-              </span>
-              <span className="absolute -right-3 top-24 flex h-12 w-12 rotate-6 items-center justify-center rounded-full bg-cta-orange text-white shadow-lg sm:h-14 sm:w-14">
-                <Mic2 size={22} />
-              </span>
-              <span className="absolute -left-3 bottom-24 flex h-12 w-12 rotate-[-6deg] items-center justify-center rounded-full bg-[#F0A400] text-white shadow-lg sm:h-14 sm:w-14">
-                <BookOpen size={20} />
-              </span>
-              <span className="absolute -right-4 bottom-8 flex h-14 w-14 rotate-3 items-center justify-center rounded-full bg-[#12B888] text-white shadow-lg sm:h-16 sm:w-16">
-                <Star size={24} />
-              </span>
-              <span className="absolute left-1/2 -top-5 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full bg-white text-cta-orange shadow-lg">
-                <Puzzle size={18} />
-              </span>
-            </div>
           </div>
+
+          {content.heroSlides.length > 1 && (
+            <div className="absolute inset-x-0 bottom-5 z-10 flex justify-center gap-2">
+              {content.heroSlides.map((src, index) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setHeroSlideIndex(index)}
+                  className={`h-2 rounded-full transition-all ${index === heroSlideIndex ? 'w-6 bg-cta-orange' : 'w-2 bg-white/50 hover:bg-white/80'}`}
+                  aria-label={`Xem ảnh ${index + 1}`}
+                />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* 2. KHỐI HOOK ƯU ĐÃI MIỄN PHÍ */}
@@ -704,31 +701,28 @@ export default function EnglishClubLanding() {
           <div className="mx-auto max-w-[1180px]">
             <SectionHeader title={content.hookSectionTitle} />
             <div className="mt-9 grid gap-6 lg:grid-cols-2">
-              {hooks.map((hook) => {
-                const Icon = hook.icon;
-                return (
-                  <div key={hook.step} className="relative flex overflow-hidden rounded-3xl bg-white shadow-[0_28px_70px_-44px_rgba(0,0,0,.4)]">
-                    <div className="relative flex w-[110px] shrink-0 flex-col items-center justify-center gap-2.5 py-6 text-white sm:w-[130px]" style={{ background: VIVID[hook.theme] }}>
-                      <Icon size={32} />
-                      <span className="rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">Free</span>
-                      <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#FFF7EC]" />
-                      <span className="absolute -right-3 -bottom-3 h-6 w-6 rounded-full bg-[#FFF7EC]" />
-                    </div>
-                    <div className="flex flex-1 flex-col justify-center gap-3 border-l-2 border-dashed border-outline-variant/60 p-5 sm:p-6">
-                      <span className="text-[11px] font-black uppercase tracking-[0.1em]" style={{ color: VIVID[hook.theme] }}>{hook.step}</span>
-                      <h3 className="font-montserrat text-[18px] font-extrabold leading-snug text-navy-deep sm:text-[19px]">{hook.title}</h3>
-                      <button
-                        type="button"
-                        onClick={() => scrollTo('english-club-form', hook.offer)}
-                        className="inline-flex h-11 w-fit items-center justify-center gap-2 rounded-full bg-navy-deep px-5 text-[13px] font-extrabold text-white transition hover:bg-cta-orange"
-                      >
-                        {hook.cta}
-                        <ArrowRight size={15} />
-                      </button>
-                    </div>
+              {hooks.map((hook, index) => (
+                <div key={index} className="relative flex overflow-hidden rounded-3xl bg-white shadow-[0_28px_70px_-44px_rgba(0,0,0,.4)]">
+                  <div className="relative flex w-[110px] shrink-0 flex-col items-center justify-center gap-2.5 py-6 text-white sm:w-[130px]" style={{ background: VIVID[hook.theme] }}>
+                    <hook.Icon size={32} />
+                    <span className="rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">Free</span>
+                    <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#FFF7EC]" />
+                    <span className="absolute -right-3 -bottom-3 h-6 w-6 rounded-full bg-[#FFF7EC]" />
                   </div>
-                );
-              })}
+                  <div className="flex flex-1 flex-col justify-center gap-3 border-l-2 border-dashed border-outline-variant/60 p-5 sm:p-6">
+                    <span className="text-[11px] font-black uppercase tracking-[0.1em]" style={{ color: VIVID[hook.theme] }}>{`Quyền lợi ${index + 1}`}</span>
+                    <h3 className="font-montserrat text-[18px] font-extrabold leading-snug text-navy-deep sm:text-[19px]">{hook.title}</h3>
+                    <button
+                      type="button"
+                      onClick={() => scrollTo('english-club-form', index === 0 ? OFFERS.test : OFFERS.trial)}
+                      className="inline-flex h-11 w-fit items-center justify-center gap-2 rounded-full bg-navy-deep px-5 text-[13px] font-extrabold text-white transition hover:bg-cta-orange"
+                    >
+                      {hook.cta}
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -741,9 +735,9 @@ export default function EnglishClubLanding() {
               {problems.map((item, index) => (
                 <CompactCard
                   key={index}
-                  icon={item.icon}
+                  icon={item.Icon}
                   theme={item.theme}
-                  title={item.title}
+                  title={item.text}
                   badge={String(index + 1).padStart(2, '0')}
                 />
               ))}
@@ -780,10 +774,10 @@ export default function EnglishClubLanding() {
         {/* 5. BẢNG THÔNG TIN NHANH */}
         <section className="bg-[#FFF7EC] px-5 py-12 sm:px-6 lg:py-14">
           <div className="mx-auto grid max-w-[1180px] grid-cols-2 gap-3 sm:grid-cols-5">
-            {quickInfo.map(({ label, icon: Icon, theme }, index) => (
+            {quickInfo.map((item, index) => (
               <div key={index} className="flex flex-col items-center gap-2.5 rounded-2xl bg-white p-4 text-center shadow-sm">
-                <IconBubble icon={Icon} theme={theme} size="sm" />
-                <p className="text-[12px] font-extrabold leading-tight text-navy-deep sm:text-[13px]">{label}</p>
+                <IconBubble icon={item.Icon} theme={item.theme} size="sm" />
+                <p className="text-[12px] font-extrabold leading-tight text-navy-deep sm:text-[13px]">{item.text}</p>
               </div>
             ))}
           </div>
@@ -795,12 +789,11 @@ export default function EnglishClubLanding() {
             <SectionHeader title={content.agesSectionTitle} desc={content.agesSectionDesc} />
             <div className="mt-9 grid gap-4 lg:grid-cols-3">
               {ageRows.map((row, index) => {
-                const Icon = row.icon;
                 const t = THEME[row.theme];
                 return (
                   <article key={index} className="rounded-3xl p-6 shadow-sm transition hover:-translate-y-1" style={{ background: t.bg }}>
                     <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white" style={{ color: t.text }}>
-                      <Icon size={30} />
+                      <row.Icon size={30} />
                     </span>
                     <h3 className="mt-5 font-montserrat text-[26px] font-extrabold text-navy-deep">{row.level}</h3>
                     <p className="mt-1 text-[13px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">{row.grade}</p>
@@ -842,29 +835,38 @@ export default function EnglishClubLanding() {
         {/* 9. FORM ĐĂNG KÝ */}
         <section id="english-club-form" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:py-18" style={{ background: 'linear-gradient(180deg, #002F5F 0%, #001B3D 100%)' }}>
           <div className="mx-auto max-w-[1180px]">
-            <SectionHeader title={content.formTitle} desc={content.formDesc} inverted />
-            <div className="mt-8 grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
-              <div className="hidden lg:block">
-                <div className="relative overflow-hidden rounded-[36px] shadow-xl ring-4 ring-white/10">
-                  <img src={BRAND_WORKSHOP_IMAGE} alt="Học viên METTA và giáo viên nước ngoài" className="aspect-[4/5] w-full object-cover" />
-                </div>
-                <div className="mt-5 flex flex-wrap gap-2.5">
-                  <span className="rounded-full bg-white/10 px-3.5 py-2 text-[12px] font-extrabold text-white">{content.hook1Title}</span>
-                  <span className="rounded-full bg-white/10 px-3.5 py-2 text-[12px] font-extrabold text-white">{content.hook2Title}</span>
+            <div className="grid overflow-hidden rounded-3xl shadow-2xl lg:grid-cols-[0.9fr_1.1fr]">
+              <div className="relative overflow-hidden p-8 sm:p-10" style={{ background: 'linear-gradient(135deg, #002F5F 0%, #001B3D 100%)' }}>
+                <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/5" />
+                <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-cta-orange/10" />
+                <div className="relative">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-cta-orange/20 px-3.5 py-2 text-[12px] font-black uppercase tracking-[0.1em] text-cta-orange">
+                    <span className="h-1.5 w-1.5 rounded-full bg-cta-orange" /> {content.formBadge}
+                  </span>
+                  <h2 className="mt-5 font-montserrat text-[28px] font-extrabold leading-tight text-white sm:text-[34px]">
+                    {content.formTitle}
+                  </h2>
+                  <p className="mt-4 text-[15px] font-semibold leading-7 text-white/75">
+                    {content.formDesc}
+                  </p>
+                  <div className="mt-7 grid gap-3">
+                    {content.formBullets.map((bullet) => (
+                      <div key={bullet} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-cta-orange" />
+                        <p className="text-[14px] font-semibold text-white/90">{bullet}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-8 flex flex-wrap items-center gap-4 text-[13px] font-bold text-white/70">
+                    <span className="inline-flex items-center gap-2"><MapPin size={16} className="text-cta-orange" /> {content.address}</span>
+                    <a className="inline-flex items-center gap-2 text-white" href={`tel:${content.hotline.replace(/\s/g, '')}`}>
+                      <Phone size={16} className="text-cta-orange" /> {content.hotline}
+                    </a>
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="mb-5 flex flex-wrap gap-2.5 lg:hidden">
-                  <span className="rounded-full bg-white/10 px-3.5 py-2 text-[12px] font-extrabold text-white">{OFFERS.test}</span>
-                  <span className="rounded-full bg-white/10 px-3.5 py-2 text-[12px] font-extrabold text-white">{OFFERS.trial}</span>
-                </div>
+              <div className="bg-white p-8 sm:p-10">
                 <EnglishClubLeadForm selectedOffer={selectedOffer} />
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[13px] font-bold text-white/70 lg:justify-start">
-                  <span className="inline-flex items-center gap-2"><MapPin size={16} className="text-cta-orange" /> {content.address}</span>
-                  <a className="inline-flex items-center gap-2 text-white" href={`tel:${content.hotline.replace(/\s/g, '')}`}>
-                    <Phone size={16} className="text-cta-orange" /> {content.hotline}
-                  </a>
-                </div>
               </div>
             </div>
           </div>

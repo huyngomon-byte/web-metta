@@ -659,15 +659,19 @@ export const sections: PageSection[] = [
     description: 'CLB tiếng Anh giúp con tự tin giao tiếp, kể chuyện, thuyết trình, làm dự án và khám phá thế giới bằng tiếng Anh.',
     buttonText: 'Đăng ký trải nghiệm miễn phí',
     button2Text: 'Xem hoạt động của con',
-    extraData: JSON.stringify({ kicker: 'English Project Club', badges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'] }),
+    extraData: JSON.stringify({
+      kicker: 'English Project Club',
+      badges: ['8 buổi học', '100% giáo viên nước ngoài', 'Showcase cuối khóa'],
+      slides: ['/brand/metta-summer-hero-4x3.jpg', '/brand/workshop-kids.jpg', '/brand/hero-classroom.png'],
+    }),
   },
   {
     id: 'sec-gcc-hooks', pageId: 'page-global-citizen-club', type: 'GCC Hooks', order: 2, visible: true, createdAt: now, updatedAt: now,
     title: 'Ba mẹ nhận ngay 2 quyền lợi miễn phí',
     extraData: JSON.stringify({
       items: [
-        { title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí', cta: 'Đăng ký test miễn phí' },
-        { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử' },
+        { title: 'Test trình độ tiếng Anh 1-1 với giáo viên nước ngoài miễn phí', cta: 'Đăng ký test miễn phí', icon: 'ClipboardCheck', theme: 'orange' },
+        { title: '2 buổi tham gia CLB tiếng Anh miễn phí', cta: 'Giữ chỗ học thử', icon: 'CalendarCheck', theme: 'cyan' },
       ],
     }),
   },
@@ -676,10 +680,10 @@ export const sections: PageSection[] = [
     title: 'Có phải ba mẹ đang muốn con...',
     extraData: JSON.stringify({
       items: [
-        'Dám nói tiếng Anh tự tin hơn',
-        'Không còn học tiếng Anh khô khan',
-        'Biết trình bày ý tưởng rõ ràng',
-        'Có môi trường luyện nói với giáo viên nước ngoài',
+        { text: 'Dám nói tiếng Anh tự tin hơn', icon: 'MessageCircle', theme: 'orange' },
+        { text: 'Không còn học tiếng Anh khô khan', icon: 'SmilePlus', theme: 'yellow' },
+        { text: 'Biết trình bày ý tưởng rõ ràng', icon: 'Presentation', theme: 'cyan' },
+        { text: 'Có môi trường luyện nói với giáo viên nước ngoài', icon: 'GraduationCap', theme: 'mint' },
       ],
     }),
   },
@@ -688,17 +692,25 @@ export const sections: PageSection[] = [
     title: 'Tại sao nên chọn Global Citizen Club?',
     extraData: JSON.stringify({
       columns: [
-        { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'] },
-        { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'] },
-        { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'] },
-        { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'] },
+        { title: 'Năng lực tiếng Anh', points: ['Tiếp xúc học liệu thực tế', 'Luyện tập phát triển ngôn ngữ'], theme: 'cyan' },
+        { title: 'Chơi mà học', points: ['Khám phá kiến thức qua truyện, dự án, hoạt động'], theme: 'orange' },
+        { title: 'Kỹ năng thế kỷ 21', points: ['Tự tin, kỷ luật, sáng tạo, phản biện', 'Hợp tác và giao tiếp hiệu quả'], theme: 'mint' },
+        { title: 'Kết nối đa văn hóa', points: ['Kết bạn mới, khám phá đam mê mới', 'Tìm hiểu văn hóa qua trải nghiệm VR'], theme: 'yellow' },
       ],
     }),
   },
   {
     id: 'sec-gcc-quick-info', pageId: 'page-global-citizen-club', type: 'GCC Quick Info', order: 5, visible: true, createdAt: now, updatedAt: now,
     title: 'Bảng thông tin nhanh',
-    extraData: JSON.stringify({ items: ['8 buổi học', '1.5 giờ/buổi', '100% giáo viên nước ngoài', 'Lớp nhỏ 10-15 học sinh', 'Có Showcase cuối khóa'] }),
+    extraData: JSON.stringify({
+      items: [
+        { text: '8 buổi học', icon: 'Clock', theme: 'orange' },
+        { text: '1.5 giờ/buổi', icon: 'Star', theme: 'yellow' },
+        { text: '100% giáo viên nước ngoài', icon: 'GraduationCap', theme: 'cyan' },
+        { text: 'Lớp nhỏ 10-15 học sinh', icon: 'Users', theme: 'mint' },
+        { text: 'Có Showcase cuối khóa', icon: 'PartyPopper', theme: 'navy' },
+      ],
+    }),
   },
   {
     id: 'sec-gcc-ages', pageId: 'page-global-citizen-club', type: 'GCC Ages', order: 6, visible: true, createdAt: now, updatedAt: now,
@@ -706,9 +718,9 @@ export const sections: PageSection[] = [
     subtitle: '3 độ tuổi, mỗi con một lộ trình vừa sức.',
     extraData: JSON.stringify({
       cards: [
-        { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
-        { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'] },
-        { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'] },
+        { level: 'Kid', grade: 'Lớp 1-2', blurb: 'Làm quen tiếng Anh vui nhộn', tracks: ['Young Orator', 'Storytelling', 'PBL'], icon: 'Sprout', theme: 'mint' },
+        { level: 'Junior', grade: 'Lớp 3-5', blurb: 'Thuyết trình & kể chuyện', tracks: ['Young Orator', 'Storytelling', 'PBL'], icon: 'Rocket', theme: 'orange' },
+        { level: 'Senior', grade: 'Lớp 6-7', blurb: 'Tranh biện & nghiên cứu', tracks: ['TED Talks', 'Debate'], icon: 'Mic2', theme: 'cyan' },
       ],
     }),
   },
@@ -731,7 +743,13 @@ export const sections: PageSection[] = [
     title: 'Đăng ký trải nghiệm miễn phí',
     subtitle: 'METTA sẽ liên hệ tư vấn lớp phù hợp cho bé.',
     formId: 'global-citizen-club-landing',
-    extraData: JSON.stringify({ hotline: '0940 446 661', address: 'METTA Hà Đông', footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai' }),
+    extraData: JSON.stringify({
+      badge: 'MIỄN PHÍ 100%',
+      bullets: ['Tư vấn lộ trình học phù hợp', 'Kiểm tra năng lực đầu vào miễn phí', 'Đồng hành cùng phụ huynh trong quá trình học'],
+      hotline: '0940 446 661',
+      address: 'METTA Hà Đông',
+      footerTagline: 'Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai',
+    }),
   },
 ];
 
