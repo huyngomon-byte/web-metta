@@ -11,12 +11,13 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { CallRecordingButton } from '@/components/call/CallRecordingPlayer';
+import { DiscountPercentControl } from '@/components/leads/DiscountPercentControl';
 import { LeadPagination } from '@/components/leads/LeadPagination';
 import { useCallCenter } from '@/context/CallCenterContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useCourseCatalog } from '@/hooks/useCms';
 import { useLeads } from '@/hooks/useLeads';
-import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, discountPercentOptions, leadSources, leadStatuses, lostReasons, pendingReasonOptions } from '@/lib/constants';
+import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, leadSources, leadStatuses, lostReasons, pendingReasonOptions } from '@/lib/constants';
 import { expectedRevenueAmount, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule, type FinanceDefaultOptions } from '@/lib/leadFinance';
 import { downloadWorkbook, makeLeadTemplateWorkbook, parseLeadWorkbook, type ParsedLeadImportResult } from '@/lib/leadExcel';
 import { buildLeadTimeline } from '@/lib/leadTimeline';
@@ -1489,7 +1490,7 @@ function LeadForm({
 
         {(showFinance || value.status === LOST_LEAD_STATUS) && (
           <FormSection title="Finance / enrollment">
-            {isQuoted && (
+            {showFinance && (
               <>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Deal size</label>
@@ -1499,20 +1500,23 @@ function LeadForm({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase text-slate-500">% discount</label>
-                  <Select value={String(value.discountPercent || financeDefaultsForLead(value, courseDealSizes).discountPercent)} onChange={(event) => setDiscount(Number(event.target.value))}>
-                    {discountPercentOptions.map((percent) => <option key={percent} value={percent}>{percent}%</option>)}
-                  </Select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Expected revenue</label>
-                  <div className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-700">
-                    {formatCurrency(quoteValue(value, courseDealSizes), value.dealCurrency || DEFAULT_DEAL_CURRENCY)}
-                  </div>
+                  <DiscountPercentControl
+                    value={value.discountPercent ?? financeDefaultsForLead(value, courseDealSizes).discountPercent}
+                    onApply={setDiscount}
+                  />
                 </div>
               </>
             )}
+            {isQuoted && (
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Expected revenue</label>
+                <div className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-700">
+                  {formatCurrency(quoteValue(value, courseDealSizes), value.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                </div>
+              </div>
+            )}
             {isWon && (
-              <div className="md:col-span-3">
+              <div>
                 <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Revenue</label>
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700">
                   {formatCurrency(wonValue(value, courseDealSizes), value.dealCurrency || DEFAULT_DEAL_CURRENCY)}
@@ -2961,22 +2965,26 @@ function LeadKanbanCard({
               {courseOptions.map((course) => <option key={course} value={course}>{course}</option>)}
             </Select>
           </div>
-          {draft.status === DEAL_QUOTED_STATUS && (
+          {(draft.status === DEAL_QUOTED_STATUS || draft.status === WON_LEAD_STATUS) && (
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">
                 Deal: {formatCurrency(financeDefaultsForLead(draft, courseDealSizes).dealSize, draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
               </div>
-              <Select value={String(draft.discountPercent || financeDefaultsForLead(draft, courseDealSizes).discountPercent)} disabled={savingDraft} onChange={(event) => commit(financePatch({ discountPercent: Number(event.target.value) }))}>
-                {discountPercentOptions.map((percent) => <option key={percent} value={percent}>Discount {percent}%</option>)}
-              </Select>
-              <div className="col-span-2 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">
-                Expected: {formatCurrency(quoteValue(draft, courseDealSizes), draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
-              </div>
-            </div>
-          )}
-          {draft.status === WON_LEAD_STATUS && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
-              Revenue: {formatCurrency(wonValue(draft, courseDealSizes), draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+              <DiscountPercentControl
+                value={draft.discountPercent ?? financeDefaultsForLead(draft, courseDealSizes).discountPercent}
+                disabled={savingDraft}
+                onApply={(discountPercent) => commit(financePatch({ discountPercent }))}
+              />
+              {draft.status === DEAL_QUOTED_STATUS && (
+                <div className="col-span-2 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">
+                  Expected: {formatCurrency(quoteValue(draft, courseDealSizes), draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                </div>
+              )}
+              {draft.status === WON_LEAD_STATUS && (
+                <div className="col-span-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                  Revenue: {formatCurrency(wonValue(draft, courseDealSizes), draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                </div>
+              )}
             </div>
           )}
           {(draft.status === DEAL_QUOTED_STATUS || draft.status === WON_LEAD_STATUS) && (

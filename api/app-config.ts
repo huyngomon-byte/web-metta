@@ -413,6 +413,19 @@ function moneyValue(value: unknown) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+function discountValue(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.min(100, Math.max(0, parsed));
+}
+
+function discountedMoneyValue(lead: Record<string, any>) {
+  const dealSize = moneyValue(lead.dealSize);
+  if (!dealSize) return 0;
+  const discountPercent = discountValue(lead.discountPercent);
+  return Math.round(dealSize * (100 - discountPercent) / 100);
+}
+
 function uniqueSorted(values: unknown[]) {
   return Array.from(new Set(values.map((value) => String(value || '').trim()).filter(Boolean)))
     .sort((a, b) => a.localeCompare(b, 'vi'));
@@ -797,12 +810,12 @@ async function readLeadDatabaseSummary(req: VercelRequest, res: VercelResponse) 
     referrers: leads.filter((lead) => referrerPhones.has(normalizePhone(lead.phone))).length,
     expected: leads.reduce((sum, lead) => (
       lead.status === expectedStatus
-        ? sum + (moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
+        ? sum + (discountedMoneyValue(lead) || moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
         : sum
     ), 0),
     revenue: leads.reduce((sum, lead) => (
       lead.status === wonStatus
-        ? sum + (moneyValue(lead.revenue) || moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
+        ? sum + (discountedMoneyValue(lead) || moneyValue(lead.revenue) || moneyValue(lead.expectedRevenue) || moneyValue(lead.dealSize))
         : sum
     ), 0),
     updated,

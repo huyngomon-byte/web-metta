@@ -20,7 +20,7 @@ import { db, isFirebaseConfigured } from '@/lib/firebase';
 import type { PublicLeadTracking } from '@/lib/capiTracking';
 import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, leadStatuses, pendingReasonOptions, resolveCourseDealSizeForProgram } from '@/lib/constants';
 import { isReferralSource, normalizeStageHistory, updateStageHistory } from '@/lib/leadAnalytics';
-import { expectedRevenueAmount, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule } from '@/lib/leadFinance';
+import { expectedRevenueAmount, expectedRevenueFrom, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule } from '@/lib/leadFinance';
 import { canDeleteLead, canViewAllLeads, canViewLead, leadAssignmentExpired, leadAssignmentExpiresAtMs } from '@/lib/permissions';
 import { appointmentService } from '@/services/appointmentService';
 import { authToken, currentUser } from '@/services/authService';
@@ -371,7 +371,7 @@ function normalizeDealFields<T extends Partial<Lead>>(input: T): T {
   }
 
   if (expectedRevenue === undefined) {
-    if (dealSize !== undefined) lead.expectedRevenue = dealSize;
+    if (dealSize !== undefined) lead.expectedRevenue = expectedRevenueFrom(dealSize, discountPercent);
     else delete lead.expectedRevenue;
   } else {
     lead.expectedRevenue = expectedRevenue;
@@ -427,7 +427,7 @@ function normalizeLead(raw: Lead): Lead {
     lead.revenue = revenueAmount(lead, currentCourseDealSizes());
   }
   if (!lead.dealCurrency && (lead.dealSize !== undefined || lead.expectedRevenue !== undefined)) lead.dealCurrency = DEFAULT_DEAL_CURRENCY;
-  if (lead.dealSize !== undefined && lead.expectedRevenue === undefined) lead.expectedRevenue = lead.dealSize;
+  if (lead.dealSize !== undefined && lead.expectedRevenue === undefined) lead.expectedRevenue = expectedRevenueFrom(lead.dealSize, lead.discountPercent);
   if (!lead.assignedToName && lead.assignedTo) lead.assignedToName = salesNameById(lead.assignedTo);
   lead.stageHistory = normalizeStageHistory(lead);
   return lead;

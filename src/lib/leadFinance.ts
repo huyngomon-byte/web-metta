@@ -1,7 +1,8 @@
-import { DEFAULT_COURSE_DEAL_SIZE, DEFAULT_DEAL_CURRENCY, WON_LEAD_STATUS, courseDealSizeDefaults, discountPercentOptions } from '@/lib/constants';
+import { DEFAULT_COURSE_DEAL_SIZE, DEFAULT_DEAL_CURRENCY, WON_LEAD_STATUS, courseDealSizeDefaults } from '@/lib/constants';
 import type { Lead } from '@/types/crm';
 
-export const DEFAULT_DISCOUNT_PERCENT = discountPercentOptions[0];
+export const DEFAULT_DISCOUNT_PERCENT = 0;
+const MAX_DISCOUNT_PERCENT = 100;
 
 export type CourseDealSizeRule = {
   courseName: string;
@@ -51,10 +52,10 @@ export function courseDealSize(course?: string, courseDeals: readonly CourseDeal
 }
 
 export function normalizeDiscountPercent(value?: number | string) {
-  const parsed = Number(value);
-  return discountPercentOptions.includes(parsed as (typeof discountPercentOptions)[number])
-    ? parsed
-    : DEFAULT_DISCOUNT_PERCENT;
+  if (value === undefined || value === null || value === '') return DEFAULT_DISCOUNT_PERCENT;
+  const parsed = Number(String(value).replace(',', '.'));
+  if (!Number.isFinite(parsed)) return DEFAULT_DISCOUNT_PERCENT;
+  return Math.min(MAX_DISCOUNT_PERCENT, Math.max(0, parsed));
 }
 
 export function expectedRevenueFrom(dealSize?: number, discountPercent?: number | string) {
@@ -92,6 +93,10 @@ export function expectedRevenueAmount(lead: Partial<Lead>, courseDeals?: readonl
 export function revenueAmount(lead: Partial<Lead>, courseDeals?: readonly CourseDealSizeRule[]) {
   const explicitRevenue = validDealSize(lead.revenue);
   if (lead.status !== WON_LEAD_STATUS) return explicitRevenue || 0;
-  if (!hasCourseName(lead.interestedCourse)) return explicitRevenue || validDealSize(lead.dealSize) || expectedRevenueAmount(lead, courseDeals);
-  return financeDefaultsForLead(lead, courseDeals, { preferExistingDealSize: false }).dealSize;
+  if (!hasCourseName(lead.interestedCourse)) {
+    const dealSize = validDealSize(lead.dealSize);
+    return dealSize ? expectedRevenueFrom(dealSize, lead.discountPercent) : explicitRevenue || validDealSize(lead.expectedRevenue) || 0;
+  }
+  const finance = financeDefaultsForLead(lead, courseDeals, { preferExistingDealSize: !hasCourseName(lead.interestedCourse) });
+  return finance.expectedRevenue || explicitRevenue || 0;
 }

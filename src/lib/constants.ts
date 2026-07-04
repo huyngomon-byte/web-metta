@@ -432,7 +432,7 @@ export const SUMMER_DEFAULTS = {
 export const DEAL_QUOTED_STATUS = 'Đã báo phí/Chờ chốt';
 export const WON_LEAD_STATUS = 'Đã đăng ký học';
 export const LOST_LEAD_STATUS = 'Mất lead';
-export const discountPercentOptions = [5, 10, 15, 20, 25, 30] as const;
+export const discountPercentOptions = [0, 5, 10, 15, 20, 25, 30] as const;
 export const courseDealSizeDefaults = [
   { courseName: 'METTA Kiddies', dealSize: DEFAULT_COURSE_DEAL_SIZE },
   { courseName: 'METTA on Phonics', dealSize: DEFAULT_COURSE_DEAL_SIZE },

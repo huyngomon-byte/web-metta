@@ -9,10 +9,11 @@ import { Select } from '@/components/ui/select';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { CallRecordingButton } from '@/components/call/CallRecordingPlayer';
+import { DiscountPercentControl } from '@/components/leads/DiscountPercentControl';
 import { useCallCenter } from '@/context/CallCenterContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useCourseCatalog } from '@/hooks/useCms';
-import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, discountPercentOptions, leadStatuses, lostReasons, pendingReasonOptions } from '@/lib/constants';
+import { DEAL_QUOTED_STATUS, DEFAULT_DEAL_CURRENCY, LOST_LEAD_STATUS, WON_LEAD_STATUS, leadStatuses, lostReasons, pendingReasonOptions } from '@/lib/constants';
 import { expectedRevenueAmount, financeDefaultsForLead, revenueAmount, type CourseDealSizeRule, type FinanceDefaultOptions } from '@/lib/leadFinance';
 import { buildLeadTimeline } from '@/lib/leadTimeline';
 import { canAssignLead } from '@/lib/permissions';
@@ -440,7 +441,7 @@ export default function LeadDetailPage() {
 
             {(lead.status === DEAL_QUOTED_STATUS || lead.status === WON_LEAD_STATUS || lead.status === LOST_LEAD_STATUS) && (
               <FormSection title="Finance / enrollment">
-                {lead.status === DEAL_QUOTED_STATUS && (
+                {(lead.status === DEAL_QUOTED_STATUS || lead.status === WON_LEAD_STATUS) && (
                   <>
                     <Field label="Deal size">
                       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800">
@@ -448,19 +449,19 @@ export default function LeadDetailPage() {
                       </div>
                     </Field>
                     <Field label="% discount">
-                      <Select
-                        value={String(lead.discountPercent || financeDefaultsForLead(lead, courseDealSizes).discountPercent)}
-                        onChange={(event) => setLead(applyFinanceDefaults({ ...lead, discountPercent: Number(event.target.value) }, courseDealSizes))}
-                      >
-                        {discountPercentOptions.map((percent) => <option key={percent} value={percent}>{percent}%</option>)}
-                      </Select>
-                    </Field>
-                    <Field label="Expected revenue">
-                      <div className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-700">
-                        {formatCurrency(quoteValue(lead, courseDealSizes), lead.dealCurrency || DEFAULT_DEAL_CURRENCY)}
-                      </div>
+                      <DiscountPercentControl
+                        value={lead.discountPercent ?? financeDefaultsForLead(lead, courseDealSizes).discountPercent}
+                        onApply={(discountPercent) => setLead(applyFinanceDefaults({ ...lead, discountPercent }, courseDealSizes))}
+                      />
                     </Field>
                   </>
+                )}
+                {lead.status === DEAL_QUOTED_STATUS && (
+                  <Field label="Expected revenue">
+                    <div className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-700">
+                      {formatCurrency(quoteValue(lead, courseDealSizes), lead.dealCurrency || DEFAULT_DEAL_CURRENCY)}
+                    </div>
+                  </Field>
                 )}
                 {lead.status === WON_LEAD_STATUS && (
                   <Field label="Revenue">
