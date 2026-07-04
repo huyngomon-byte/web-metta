@@ -2966,7 +2966,7 @@ function LeadKanbanCard({
             </Select>
           </div>
           {(draft.status === DEAL_QUOTED_STATUS || draft.status === WON_LEAD_STATUS) && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(118px,130px)] gap-2">
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">
                 Deal: {formatCurrency(financeDefaultsForLead(draft, courseDealSizes).dealSize, draft.dealCurrency || DEFAULT_DEAL_CURRENCY)}
               </div>
