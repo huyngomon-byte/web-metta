@@ -2315,10 +2315,7 @@ function Kanban({
       {leadStatuses.map((status, index) => {
         const colLeads = leads
           .filter((lead) => lead.status === status)
-          .sort((a, b) =>
-            priorityForLead(sourceConfigs, b) - priorityForLead(sourceConfigs, a) ||
-            (b.createdAt || '').localeCompare(a.createdAt || ''),
-          );
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
         const statusTotal = colLeads.length;
         const isDropTarget = dragOverStatus === status;
 
