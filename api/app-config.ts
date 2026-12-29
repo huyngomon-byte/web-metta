@@ -1,7 +1,14 @@
 import { createHash } from 'crypto';
 import { adminAuth, adminDb } from './_firebaseAdmin.js';
 import leadImportHandler from './_leadImport.js';
-import { sendBlogPage, sendPublicBlogPost, sendPublicBlogPosts, sendSitemap } from './_publicSeoServer.js';
+import {
+  PUBLIC_CONTENT_CACHE_TAG,
+  clearPublicSeoCaches,
+  sendBlogPage,
+  sendPublicBlogPost,
+  sendPublicBlogPosts,
+  sendSitemap,
+} from './_publicSeoServer.js';
 
 type PublicCmsDocument = {
   id: string;
@@ -42,7 +49,10 @@ type AppConfigUser = {
 };
 
 const PUBLIC_CMS_NO_STORE_HEADER = 'no-store, max-age=0, must-revalidate';
-const PUBLIC_CMS_CACHE_HEADER = 'public, max-age=30, stale-while-revalidate=300';
+// CDN giữ 30 ngày; mỗi lần lưu CMS/blog sẽ làm mới qua PUT publicCms (xem PUBLIC_CONTENT_CACHE_TAG).
+const PUBLIC_CMS_CACHE_HEADER = 'public, max-age=30, s-maxage=2592000, stale-while-revalidate=86400';
+// Bản lấy từ bộ nhớ có thể cũ hơn lần lưu gần nhất nên CDN chỉ giữ 1 phút.
+const PUBLIC_CMS_MEMORY_CACHE_HEADER = 'public, max-age=30, s-maxage=60, stale-while-revalidate=300';
 const PUBLIC_CMS_MEMORY_TTL_MS = 5 * 60 * 1000;
 const PUBLIC_CMS_MEMORY_STALE_MS = 30 * 60 * 1000;
 const LEAD_PAGE_SIZE = 100;
@@ -1187,16 +1197,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (req.method === 'GET' && id === 'publicCms') {
       const forceRefresh = queryValue(req.query?.fresh) === '1';
-      res.setHeader?.('Cache-Control', forceRefresh ? PUBLIC_CMS_NO_STORE_HEADER : PUBLIC_CMS_CACHE_HEADER);
       const cachedSnapshot = await readCachedPublicCmsSnapshot(forceRefresh).catch((error) => {
         console.warn('[PublicCMS] Cannot read Firestore public CMS:', error);
         return null;
       });
       if (cachedSnapshot) {
+        if (forceRefresh) {
+          res.setHeader?.('Cache-Control', PUBLIC_CMS_NO_STORE_HEADER);
+        } else {
+          res.setHeader?.('Cache-Control', cachedSnapshot.cache === 'refreshed' ? PUBLIC_CMS_CACHE_HEADER : PUBLIC_CMS_MEMORY_CACHE_HEADER);
+          res.setHeader?.('Vercel-Cache-Tag', PUBLIC_CONTENT_CACHE_TAG);
+        }
         res.setHeader?.('X-Public-CMS-Source', forceRefresh ? 'fresh' : cachedSnapshot.cache);
         return res.status(200).json(cachedSnapshot.snapshot);
       }
 
+      res.setHeader?.('Cache-Control', PUBLIC_CMS_NO_STORE_HEADER);
       res.setHeader?.('X-Public-CMS-Source', 'unavailable');
       return res.status(503).json({ error: 'Public CMS snapshot is unavailable.' });
     }
@@ -1206,6 +1222,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!canManageCms(user)) throw new Error('Only CMS users can publish public CMS snapshots');
 
       invalidatePublicCmsCache();
+      clearPublicSeoCaches();
+      // Chỉ nạp khi cần để các lượt GET công khai không tốn thêm thời gian khởi động.
+      const { invalidateByTag } = await import('@vercel/functions');
+      await invalidateByTag(PUBLIC_CONTENT_CACHE_TAG);
       res.setHeader?.('Cache-Control', PUBLIC_CMS_NO_STORE_HEADER);
       res.setHeader?.('X-Public-CMS-Source', 'firestore');
       return res.status(200).json({

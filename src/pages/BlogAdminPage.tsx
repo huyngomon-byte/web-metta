@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { blogService } from '@/services/blogService';
+import { cmsService } from '@/services/cmsService';
 import type { BlogPost } from '@/types/cms';
 
 const CATEGORIES = ['Tin tức', 'Sự kiện', 'Thành tích', 'Chia sẻ', 'Khuyến mãi'];
@@ -42,16 +43,29 @@ export default function BlogAdminPage() {
     });
   }
 
+  // Trang công khai được CDN giữ lâu, nên lưu/xóa bài xong phải báo làm mới.
+  async function refreshPublicPages() {
+    try {
+      const result = await cmsService.publishPublicSnapshot();
+      if (!result) throw new Error(cmsService.getLastPublishError() || 'Không làm mới được trang công khai.');
+    } catch (error) {
+      console.warn('[Blog] Cannot refresh public pages:', error);
+      alert('Thay đổi đã được ghi, nhưng trang tin tức công khai chưa cập nhật. Vui lòng mở một bài viết và bấm Lưu để làm mới.');
+    }
+  }
+
   async function handleSave(post: BlogPost) {
     await blogService.save(post);
     setEditing(null);
     load();
+    await refreshPublicPages();
   }
 
   async function handleDelete(id: string) {
     if (!confirm('Xóa bài viết này?')) return;
     await blogService.delete(id);
     load();
+    await refreshPublicPages();
   }
 
   if (editing) {

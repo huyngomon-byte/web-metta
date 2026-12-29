@@ -44,15 +44,30 @@ const LOGO_URL = `${ORGANIZATION_URL}/logo.png`;
 const DEFAULT_TITLE = 'METTA ACADEMY – Giỏi ngoại ngữ, giàu kỹ năng, lãnh đạo tương lai';
 const DEFAULT_DESCRIPTION = 'Trung tâm Anh ngữ quốc tế METTA Academy – chương trình tiếng Anh hiện đại giúp trẻ phát triển ngôn ngữ, tư duy phản biện và sự tự tin.';
 
-const BLOG_PAGE_CACHE_HEADER = 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400';
-const BLOG_LIST_CACHE_HEADER = 'public, max-age=60, s-maxage=900, stale-while-revalidate=3600';
-const SITEMAP_CACHE_HEADER = 'public, max-age=300, s-maxage=21600, stale-while-revalidate=86400';
+// Nội dung công khai được CDN của Vercel giữ 30 ngày nên khách vào web không làm chạy function.
+// Mỗi lần lưu CMS/blog, PUT /api/app-config?id=publicCms làm mới mọi bản có tag này.
+export const PUBLIC_CONTENT_CACHE_TAG = 'metta-public-content';
+const BLOG_PAGE_CACHE_HEADER = 'public, max-age=60, s-maxage=2592000, stale-while-revalidate=86400';
+const BLOG_LIST_CACHE_HEADER = 'public, max-age=60, s-maxage=2592000, stale-while-revalidate=86400';
+const SITEMAP_CACHE_HEADER = 'public, max-age=300, s-maxage=2592000, stale-while-revalidate=86400';
+// Bản lấy từ bộ nhớ (có thể cũ hơn lần lưu gần nhất) hoặc khi đọc Firestore lỗi: CDN chỉ giữ 1 phút.
+const SHORT_CACHE_HEADER = 'public, max-age=30, s-maxage=60, stale-while-revalidate=300';
 const PUBLIC_BLOG_LIST_CACHE_MS = 5 * 60 * 1000;
-const SITEMAP_MEMORY_CACHE_MS = 6 * 60 * 60 * 1000;
+const SITEMAP_MEMORY_CACHE_MS = 5 * 60 * 1000;
 const SITEMAP_BLOG_LIMIT = 100;
 const DEFAULT_PUBLIC_BLOG_LIMIT = 12;
 let sitemapCache: { expiresAt: number; xml: string } | null = null;
 const publicBlogListCache = new Map<string, { expiresAt: number; posts: BlogPost[]; hasNext: boolean }>();
+
+export function clearPublicSeoCaches() {
+  sitemapCache = null;
+  publicBlogListCache.clear();
+}
+
+function setPublicCache(res: PublicSeoResponse, cacheControl: string) {
+  res.setHeader?.('Cache-Control', cacheControl);
+  res.setHeader?.('Vercel-Cache-Tag', PUBLIC_CONTENT_CACHE_TAG);
+}
 
 type PublicBlogPage = {
   posts: BlogPost[];
@@ -242,10 +257,11 @@ async function readPublishedBlogPosts(maxPosts = DEFAULT_PUBLIC_BLOG_LIMIT): Pro
   return (await readPublishedBlogPage(1, maxPosts)).posts;
 }
 
-async function readPost(slug: string): Promise<BlogPost | null> {
+async function readPost(slug: string): Promise<{ post: BlogPost | null; readFailed: boolean }> {
   const normalizedSlug = slug.trim();
-  if (!normalizedSlug) return null;
+  if (!normalizedSlug) return { post: null, readFailed: false };
 
+  let readFailed = false;
   try {
     const snap = await adminDb()
       .collection('blogPosts')
@@ -255,13 +271,19 @@ async function readPost(slug: string): Promise<BlogPost | null> {
     const remotePost = snap.docs
       .map((doc) => ({ id: doc.id, ...doc.data() } as BlogPost))
       .find((post) => post.status === 'published' && post.slug);
-    if (remotePost) return remotePost;
+    if (remotePost) return { post: remotePost, readFailed: false };
   } catch (error) {
+    readFailed = true;
     console.warn('[BlogPage] Cannot read blog post by slug:', error);
   }
 
-  const seedPosts = await readSeedNewsPosts();
-  return seedPosts.find((post) => post.slug === normalizedSlug) || null;
+  try {
+    const seedPosts = await readSeedNewsPosts();
+    return { post: seedPosts.find((post) => post.slug === normalizedSlug) || null, readFailed };
+  } catch (error) {
+    console.warn('[BlogPage] Cannot read seed news posts:', error);
+    return { post: null, readFailed: true };
+  }
 }
 
 async function readIndexHtml(origin: string) {
@@ -364,18 +386,20 @@ export async function sendSitemap(req: PublicSeoRequest, res: PublicSeoResponse)
   }
 
   res.setHeader?.('Content-Type', 'application/xml; charset=utf-8');
-  res.setHeader?.('Cache-Control', SITEMAP_CACHE_HEADER);
 
   if (sitemapCache && sitemapCache.expiresAt > Date.now()) {
+    setPublicCache(res, SHORT_CACHE_HEADER);
     res.setHeader?.('X-METTA-Sitemap-Cache', 'memory-hit');
     return sendText(res, 200, sitemapCache.xml);
   }
 
   const today = new Date().toISOString().slice(0, 10);
   let blogPosts: BlogPost[] = [];
+  let readFailed = false;
   try {
     blogPosts = await readPublishedBlogPosts(SITEMAP_BLOG_LIMIT);
   } catch (error) {
+    readFailed = true;
     console.warn('[Sitemap] Cannot read blog posts:', error);
   }
 
@@ -396,10 +420,13 @@ export async function sendSitemap(req: PublicSeoRequest, res: PublicSeoResponse)
     '',
   ].join('\n');
 
-  sitemapCache = {
-    xml,
-    expiresAt: Date.now() + SITEMAP_MEMORY_CACHE_MS,
-  };
+  if (!readFailed) {
+    sitemapCache = {
+      xml,
+      expiresAt: Date.now() + SITEMAP_MEMORY_CACHE_MS,
+    };
+  }
+  setPublicCache(res, readFailed ? SHORT_CACHE_HEADER : SITEMAP_CACHE_HEADER);
   res.setHeader?.('X-METTA-Sitemap-Cache', 'generated');
   return sendText(res, 200, xml);
 }
@@ -415,8 +442,8 @@ export async function sendPublicBlogPosts(req: PublicSeoRequest, res: PublicSeoR
   const cacheKey = `${page}:${limit}`;
   const cached = publicBlogListCache.get(cacheKey);
 
-  res.setHeader?.('Cache-Control', BLOG_LIST_CACHE_HEADER);
   if (cached && cached.expiresAt > Date.now()) {
+    setPublicCache(res, SHORT_CACHE_HEADER);
     res.setHeader?.('X-METTA-Public-Blog-Cache', 'memory-hit');
     return res.status(200).json({ posts: cached.posts, limit, page, hasNext: cached.hasNext, source: 'cache' });
   }
@@ -428,6 +455,7 @@ export async function sendPublicBlogPosts(req: PublicSeoRequest, res: PublicSeoR
       hasNext: pageResult.hasNext,
       expiresAt: Date.now() + PUBLIC_BLOG_LIST_CACHE_MS,
     });
+    setPublicCache(res, BLOG_LIST_CACHE_HEADER);
     res.setHeader?.('X-METTA-Public-Blog-Cache', 'generated');
     return res.status(200).json({ ...pageResult, limit, source: 'firestore' });
   } catch (error) {
@@ -436,6 +464,7 @@ export async function sendPublicBlogPosts(req: PublicSeoRequest, res: PublicSeoR
     const endIndex = startIndex + limit;
     const seedPosts = await readSeedNewsPosts().catch(() => []);
     const posts = seedPosts.slice(startIndex, endIndex);
+    setPublicCache(res, SHORT_CACHE_HEADER);
     return res.status(200).json({ posts, limit, page, hasNext: seedPosts.length > endIndex, source: 'seed' });
   }
 }
@@ -447,11 +476,8 @@ export async function sendPublicBlogPost(req: PublicSeoRequest, res: PublicSeoRe
   }
 
   const slug = String(firstValue(req.query?.slug) || '').trim();
-  res.setHeader?.('Cache-Control', BLOG_PAGE_CACHE_HEADER);
-  const post = slug ? await readPost(slug).catch((error) => {
-    console.warn('[PublicBlogPost] Cannot read blog post:', error);
-    return null;
-  }) : null;
+  const { post, readFailed } = await readPost(slug);
+  setPublicCache(res, readFailed ? SHORT_CACHE_HEADER : BLOG_PAGE_CACHE_HEADER);
 
   if (!post) return res.status(404).json({ error: 'Blog post not found' });
   return res.status(200).json({ post });
@@ -466,13 +492,10 @@ export async function sendBlogPage(req: PublicSeoRequest, res: PublicSeoResponse
   const slug = String(firstValue(req.query?.slug) || '').trim();
   const origin = canonicalOrigin(req);
   const indexHtml = await readIndexHtml(origin);
-  const post = slug ? await readPost(slug).catch((error) => {
-    console.warn('[BlogPage] Cannot read blog post:', error);
-    return null;
-  }) : null;
+  const { post, readFailed } = await readPost(slug);
 
   res.setHeader?.('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader?.('Cache-Control', BLOG_PAGE_CACHE_HEADER);
+  setPublicCache(res, readFailed ? SHORT_CACHE_HEADER : BLOG_PAGE_CACHE_HEADER);
   if (!post) return sendText(res, 200, indexHtml);
 
   const canonical = `${origin}/tin-tuc/${encodeURIComponent(String(post.slug || slug))}`;

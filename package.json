@@ -12,6 +12,7 @@
     "test:lead-import": "node --experimental-strip-types --test scripts/lead-import-rules.test.mjs"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.8",
     "@vitejs/plugin-react": "^5.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
