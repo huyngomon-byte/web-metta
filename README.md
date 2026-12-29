@@ -87,8 +87,8 @@ Admin:
 - `api/admin-users.ts`: admin-only user create/update/disable via Firebase Admin SDK.
 - `api/public-lead-submit.ts`: receives public lead submissions, validates input, applies honeypot + IP rate limit, writes leads through Firebase Admin SDK, and creates pending CAPI logs.
 - `api/capi-send-event.ts`: sends server-side Meta Conversions API events using server-only environment variables and logs results to Firestore.
-- `api/cron-return-expired-leads.ts`: returns active assigned leads when the 24h status-update window expires.
-- `api/cron-overdue-appointments.ts`: marks upcoming appointments as overdue after their start time passes.
+- `api/cron-return-expired-leads.ts`: returns active assigned leads when the 24h status-update window expires. Not scheduled since 30 Dec 2026 (CRM not in use); to turn it back on, add it to `crons` in `vercel.json`.
+- `api/cron-overdue-appointments.ts`: marks upcoming appointments as overdue after their start time passes. Not scheduled since 30 Dec 2026 (CRM not in use); to turn it back on, add it to `crons` in `vercel.json`.
 
 ## CRM Pipeline Notes
 
